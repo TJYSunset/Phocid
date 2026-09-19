@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.sunsetware.phocid.data.AnalysisIndex
 import org.sunsetware.phocid.data.LibraryIndex
 import org.sunsetware.phocid.data.PersistentUiState
 import org.sunsetware.phocid.data.PlayerTimerSettings
@@ -77,9 +78,16 @@ class UiManager(
     coroutineScope: CoroutineScope,
     private val preferences: StateFlow<Preferences>,
     private val libraryIndex: StateFlow<LibraryIndex>,
+    private val analysisIndex: StateFlow<AnalysisIndex>,
     private val playlistManager: PlaylistManager,
     var intentLauncher: WeakReference<IntentLauncher> = WeakReference<IntentLauncher>(null),
 ) : AutoCloseable {
+    val currentLibraryIndex: LibraryIndex
+        get() = libraryIndex.value
+
+    val currentAnalysisIndex: AnalysisIndex
+        get() = analysisIndex.value
+
     private val _topLevelScreenStack = MutableStateFlow(emptyList<TopLevelScreen>())
     val topLevelScreenStack = _topLevelScreenStack.asStateFlow()
 

@@ -3,6 +3,8 @@ package org.sunsetware.phocid.globals
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.sunsetware.phocid.data.AnalysisIndex
+import org.sunsetware.phocid.data.AnalysisManager
 import org.sunsetware.phocid.data.LibraryIndex
 import org.sunsetware.phocid.data.PlayerState
 import org.sunsetware.phocid.data.PlayerTransientState
@@ -25,6 +27,9 @@ object GlobalData {
     val playerTransientState = MutableStateFlow(PlayerTransientState())
 
     @Volatile lateinit var libraryIndex: StateFlow<LibraryIndex>
+
+    @Volatile lateinit var analysisIndex: MutableStateFlow<AnalysisIndex>
+    @Volatile lateinit var analysisManager: AnalysisManager
 
     @Volatile lateinit var playlistManager: PlaylistManager
 }

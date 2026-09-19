@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.sunsetware.phocid.data.AnalysisIndex
+import org.sunsetware.phocid.data.AnalysisManager
 import org.sunsetware.phocid.data.LibraryIndex
 import org.sunsetware.phocid.data.PlayerState
 import org.sunsetware.phocid.data.PlaylistManager
@@ -64,6 +66,11 @@ class MainApplication : Application() {
                         loadCbor<PlayerState>(context, PLAYER_STATE_FILE_NAME, isCache = false)
                             ?: PlayerState()
                     )
+                analysisIndex =
+                    MutableStateFlow(
+                        loadCbor<AnalysisIndex>(context, ANALYSIS_INDEX_FILE_NAME, false)
+                            ?: AnalysisIndex()
+                    )
 
                 // LibraryIndex() is expensive, so extracting only the relevant
                 // preferences first would avoid unnecessary computation
@@ -84,6 +91,9 @@ class MainApplication : Application() {
                 playlistManager = PlaylistManager(context, defaultScope, preferences, libraryIndex)
                 playlistManager.initialize()
 
+                analysisManager = AnalysisManager(context, defaultScope)
+                analysisManager.initialize()
+
                 saveManagers +=
                     SaveManager(context, ioScope, preferences, PREFERENCES_FILE_NAME, false)
                 saveManagers +=
@@ -96,6 +106,8 @@ class MainApplication : Application() {
                     )
                 saveManagers +=
                     SaveManager(context, ioScope, playerState, PLAYER_STATE_FILE_NAME, false)
+                saveManagers +=
+                    SaveManager(context, ioScope, analysisIndex, ANALYSIS_INDEX_FILE_NAME, false)
 
                 defaultScope.launch {
                     playerState.onEach { MainAppWidget().updateAll(context) }.collect()

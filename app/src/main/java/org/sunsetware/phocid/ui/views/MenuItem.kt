@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistRemove
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.runtime.Immutable
@@ -28,6 +29,8 @@ import org.sunsetware.phocid.data.SpecialPlaylistLookup
 import org.sunsetware.phocid.data.Track
 import org.sunsetware.phocid.data.albumKey
 import org.sunsetware.phocid.data.playlistShortcut
+import org.sunsetware.phocid.data.recommend
+import org.sunsetware.phocid.globals.GlobalData
 import org.sunsetware.phocid.globals.Strings
 import org.sunsetware.phocid.ui.views.library.LibraryTrackClickAction
 import org.sunsetware.phocid.ui.views.library.openAlbumCollectionView
@@ -102,8 +105,29 @@ fun trackMenuItems(
         MenuItem.Button(Strings[R.string.track_details], Icons.Filled.Info) {
             uiManager.openDialog(TrackDetailsDialog(track))
         }
+    val radio =
+        MenuItem.Button(Strings[R.string.track_play_radio], Icons.Filled.Radio) {
+            val recommendations =
+                recommend(
+                    track,
+                    uiManager.currentLibraryIndex,
+                    uiManager.currentAnalysisIndex,
+                    excludeIds = emptySet(),
+                )
+            if (recommendations.isEmpty()) {
+                uiManager.toast(
+                    if (GlobalData.analysisManager.progress.value != null) {
+                        Strings[R.string.toast_radio_analysis_in_progress]
+                    } else {
+                        Strings[R.string.toast_radio_no_recommendations]
+                    }
+                )
+            } else {
+                playerManager.setTracks(recommendations, 0)
+            }
+        }
 
-    return queue + playlist + share + MenuItem.Divider + artists + album + details
+    return queue + playlist + share + radio + MenuItem.Divider + artists + album + details
 }
 
 @Stable

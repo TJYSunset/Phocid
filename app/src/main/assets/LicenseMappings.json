@@ -32,6 +32,20 @@
       "second": [
         "Apache-2.0.txt"
       ]
+    },
+    {
+      "first": {
+        "project": "bliss-audio",
+        "description": "Song analysis for music recommendations",
+        "version": "0.13.0",
+        "developers": [
+          "Polochon-street"
+        ],
+        "url": "https://github.com/Polochon-street/bliss-rs"
+      },
+      "second": [
+        "GPL-3.0.txt"
+      ]
     }
   ]
 }

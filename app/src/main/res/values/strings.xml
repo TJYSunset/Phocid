@@ -2,7 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_copyright" translatable="false">Phocid\nCopyright (C) tjysunset &lt;tjysunset@outlook.com&gt;\n\nThis program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public License along with this program. If not, see &lt;https://www.gnu.org/licenses/&gt;.</string>
     <string name="app_license_name" translatable="false">GNU General Public License v3.0 or later</string>
-    <string name="app_name" translatable="false">Phocid</string>
+    <string name="app_name" translatable="false">Blissid</string>
     <string name="app_url" translatable="false">https://github.com/tjysunset/phocid</string>
     <string name="commons_add">Add</string>
     <string name="commons_automatic">Automatic</string>
@@ -341,6 +341,12 @@
     <string name="toast_shortcut_playlist_not_found">Playlist not found</string>
     <string name="toast_timer_canceled">Canceled sleep timer</string>
     <string name="toast_timer_set">Playback will pause after ~{0, plural, one {# minute} other {# minutes}}</string>
+    <string name="analysis_progress_channel_name">Analysis progress</string>
+    <string name="analysis_progress_title">Analyzing library</string>
+    <string name="analysis_progress_text">Analyzed {0} of {1} tracks</string>
+    <string name="track_play_radio">Play radio</string>
+    <string name="toast_radio_no_recommendations">No similar tracks available yet</string>
+    <string name="toast_radio_analysis_in_progress">Similar tracks not ready yet, analyzing library…</string>
     <string name="toast_track_queued">{0, plural, one {# track} other {# tracks}} queued</string>
     <string name="toast_view_intent_not_found">No matching file in library</string>
     <string name="track_add_to_queue">Add to queue</string>

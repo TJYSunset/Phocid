@@ -75,6 +75,7 @@ class MainViewModel(private val application: Application) : AndroidViewModel(app
                         viewModelScope,
                         preferences,
                         libraryIndex,
+                        GlobalData.analysisIndex,
                         playlistManager,
                     )
                 playerManager.initialize(application.applicationContext)
@@ -146,6 +147,7 @@ class MainViewModel(private val application: Application) : AndroidViewModel(app
                             ) {
                                 delay(1)
                             }
+                            GlobalData.analysisManager.requestAnalyze()
                             Log.d("Phocid", "Library scan completed")
                         } else {
                             Log.d("Phocid", "Library scan aborted: permission denied")

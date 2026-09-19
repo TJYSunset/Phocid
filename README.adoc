@@ -1,14 +1,6 @@
-= Phocid
+= Blissid
 :note-caption: ℹ️
 :warning-caption: ⚠️
-
-image:metadata/en-US/images/icon.png[Icon,64px]
-image:https://img.shields.io/f-droid/v/org.sunsetware.phocid[F-Droid Version,link=https://f-droid.org/en/packages/org.sunsetware.phocid/]
-image:https://img.shields.io/badge/official-website-blue[Official website,link=https://sunsetware.org/phocid]
-image:https://img.shields.io/badge/works_on-my_machine-yellow[Works on my machine]
-image:https://img.shields.io/github/license/tjysunset/phocid[License]
-
-NOTE: https://github.com/TJYSunset/Phocid/issues/185[Phocid is currently in maintenance mode.]
 
 image:metadata/en-US/images/phoneScreenshots/00-screenshot-home-tracks.png[Screenshot,15%]
 image:metadata/en-US/images/phoneScreenshots/01-screenshot-home-albums.png[Screenshot,15%]
@@ -16,7 +8,8 @@ image:metadata/en-US/images/phoneScreenshots/02-screenshot-home-folders.png[Scre
 image:metadata/en-US/images/phoneScreenshots/03-screenshot-search.png[Screenshot,15%]
 image:metadata/en-US/images/phoneScreenshots/04-screenshot-player.png[Screenshot,15%]
 
-A modern offline music player with familiar designs for Android 11+.
+Fork of Phocid offline music player to include bliss-rs, a library for nuilding recommendation system.
+Still fully offline, but now 50% vibe-coded!
 
 This project aims to be a replacement with personal tweaks for the now-defunct https://github.com/kabouzeid/Phonograph[Phonograph] music player, but has no connections with it.
 
@@ -36,6 +29,12 @@ If your problem is not covered by this page, you can create an https://github.co
 * More lyrics styles
 * Optional less-vibrant colors
 * Brand new design based on Material Design 3
+
+== Features
+
+* Local recommendation system.
++
+Indexing all local tracks is very cpu hungry, so it takes 40 min for 8000 tracks on Snapdragon 8 Elite.
 
 == Missing features that are intentionally left out
 
@@ -62,6 +61,8 @@ Although it should not contain sensitive information, you are responsible for ch
 
 Remember to clone the submodule with `git clone --recurse-submodules`.
 
+The audio-analysis native library (`libbliss_jni.so`) is checked in for all four ABIs, so a plain build doesn't need Rust. To rebuild it, see `deps/BlissAnalyzer/README.md`, or pass `-PwithRust` to Gradle after installing `cargo-ndk` and an Android NDK.
+
 == Contributing
 
 Please ask first if you want to work on big code changes.
@@ -82,6 +83,10 @@ I don't accept donations.
 * pt-BR: https://github.com/MateusRodCosta[MateusRodCosta]
 * ru: https://github.com/yurtpage[yurtpage]
 * zh-Hant: https://github.com/kisaragi-hiu[kisaragi-hiu]
+
+=== Third-party code
+
+* Audio analysis for the "similar songs" feature: https://github.com/Polochon-street/bliss-rs[bliss-audio] (GPL-3.0)
 
 == License
 

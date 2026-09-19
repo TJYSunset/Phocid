@@ -14,7 +14,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "org.sunsetware.phocid"
+        applicationId = "com.blissid"
         minSdk = 30
         targetSdk = 36
         versionCode = 20260610
@@ -32,11 +32,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("debug").apply {
-                // Disable v2 signing and force enable v3 signing for modern Android (9+)
-                enableV2Signing = false
-                enableV3Signing = true
-            }
+            signingConfig =
+                signingConfigs.getByName("debug").apply {
+                    // Disable v2 signing and force enable v3 signing for modern Android (9+)
+                    enableV2Signing = false
+                    enableV3Signing = true
+                }
         }
     }
     compileOptions {
@@ -60,9 +61,7 @@ android {
 
 kotlin {
     jvmToolchain(21)
-    compilerOptions {
-        jvmTarget = JvmTarget.JVM_21
-    }
+    compilerOptions { jvmTarget = JvmTarget.JVM_21 }
 }
 
 dependencies {
@@ -113,6 +112,15 @@ dependencies {
 tasks.register("customSetup") { dependsOn("licenseReleaseReport") }
 
 tasks.preBuild { dependsOn("customSetup") }
+
+// Rebuilds the checked-in bliss_jni native library; skipped unless `-PwithRust` is passed.
+tasks.register<Exec>("rebuildBlissAnalyzer") {
+    group = "build"
+    onlyIf { project.hasProperty("withRust") }
+    commandLine(project.rootProject.file("deps/BlissAnalyzer/build.sh").absolutePath)
+}
+
+tasks.preBuild { dependsOn("rebuildBlissAnalyzer") }
 
 tasks.assembleUnitTest { dependsOn("customSetup") }
 

@@ -13,6 +13,7 @@ const val PLAYLISTS_FILE_NAME = "playlists"
 const val TRACK_INDEX_FILE_NAME = "trackIndex"
 const val PLAYER_STATE_FILE_NAME = "playerState"
 const val UI_STATE_FILE_NAME = "uiState"
+const val ANALYSIS_INDEX_FILE_NAME = "analysisIndex"
 
 const val UNSHUFFLED_INDEX_KEY = "originalIndex"
 const val SET_TIMER_COMMAND = "setTimer"
@@ -31,10 +32,17 @@ const val AUDIO_SESSION_ID_KEY = "audioSessionId"
 
 const val ROOT_MEDIA_ID = "root"
 
-const val SHORTCUT_CONTINUE = "org.sunsetware.phocid.CONTINUE"
-const val SHORTCUT_SHUFFLE = "org.sunsetware.phocid.SHUFFLE"
-const val SHORTCUT_PLAYLIST = "org.sunsetware.phocid.PLAYLIST"
+const val SHORTCUT_CONTINUE = "com.blissid.CONTINUE"
+const val SHORTCUT_SHUFFLE = "com.blissid.SHUFFLE"
+const val SHORTCUT_PLAYLIST = "com.blissid.PLAYLIST"
 const val SHORTCUT_PLAYLIST_EXTRA_KEY = "playlist"
+
+val NOTIFICATION_PERMISSION =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        android.Manifest.permission.POST_NOTIFICATIONS
+    else null
+const val ANALYSIS_PROGRESS_CHANNEL_ID = "analysis"
+const val ANALYSIS_PROGRESS_NOTIFICATION_ID = 0x414E41
 
 const val UNKNOWN = "<unknown>"
 

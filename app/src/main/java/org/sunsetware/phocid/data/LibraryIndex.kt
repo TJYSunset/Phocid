@@ -1516,9 +1516,10 @@ private fun scanTrack(
             VORBIS_COMMENT_UNOFFICIAL_YEAR.firstNotNullOfOrNull { name ->
                 comments[name]?.firstNotNullOfOrNull { it.parseYear() }
             } ?: year
-        originalYear = originalYearFieldNames.firstNotNullOfOrNull { name ->
-            comments[name]?.firstNotNullOfOrNull { it.parseYear() }
-        }
+        originalYear =
+            originalYearFieldNames.firstNotNullOfOrNull { name ->
+                comments[name]?.firstNotNullOfOrNull { it.parseYear() }
+            }
         trackNumber =
             comments[VORBIS_COMMENT_TRACKNUMBER]?.firstNotNullOfOrNull { it.toIntOrNull() }
                 ?: trackNumber
@@ -1716,14 +1717,15 @@ private fun splitArtists(
         return restored
     }
 
-    val featuringArtistInTitle = title?.let {
-        featuringArtistInTitleRegex
-            .find(it.replaceExceptions())
-            ?.groups
-            ?.get("artist")
-            ?.value
-            ?.restoreExceptions()
-    }
+    val featuringArtistInTitle =
+        title?.let {
+            featuringArtistInTitleRegex
+                .find(it.replaceExceptions())
+                ?.groups
+                ?.get("artist")
+                ?.value
+                ?.restoreExceptions()
+        }
     return (artists + listOfNotNull(featuringArtistInTitle))
         .flatMap { string ->
             string

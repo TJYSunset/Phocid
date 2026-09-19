@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -58,6 +59,7 @@ import org.sunsetware.phocid.data.RealizedPlaylist
 import org.sunsetware.phocid.data.Track
 import org.sunsetware.phocid.data.getArtworkColor
 import org.sunsetware.phocid.data.sorted
+import org.sunsetware.phocid.globals.GlobalData
 import org.sunsetware.phocid.globals.Strings
 import org.sunsetware.phocid.globals.SystemLocale
 import org.sunsetware.phocid.ui.components.AnimatedForwardBackwardTransition
@@ -116,6 +118,24 @@ class MainActivity : ComponentActivity(), IntentLauncher {
                         },
                     )
                 permissionGranted = permissions.permissions.all { it.status.isGranted }
+
+                val notificationPermissions =
+                    rememberMultiplePermissionsState(listOfNotNull(NOTIFICATION_PERMISSION))
+                var notificationPermissionRequested by rememberSaveable { mutableStateOf(false) }
+                val analysisProgress by
+                    GlobalData.analysisManager.progress.collectAsStateWithLifecycle()
+
+                LaunchedEffect(analysisProgress) {
+                    if (
+                        NOTIFICATION_PERMISSION != null &&
+                            analysisProgress != null &&
+                            !notificationPermissions.permissions.all { it.status.isGranted } &&
+                            !notificationPermissionRequested
+                    ) {
+                        notificationPermissionRequested = true
+                        notificationPermissions.launchMultiplePermissionRequest()
+                    }
+                }
 
                 val uiManager = viewModel.uiManager
                 val topLevelScreenStack by
