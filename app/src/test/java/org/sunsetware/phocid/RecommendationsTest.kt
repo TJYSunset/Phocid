@@ -10,10 +10,12 @@ import org.sunsetware.phocid.data.AnalysisEntry
 import org.sunsetware.phocid.data.AnalysisIndex
 import org.sunsetware.phocid.data.InvalidTrack
 import org.sunsetware.phocid.data.LibraryIndex
+import org.sunsetware.phocid.data.RecommendationMetric
 import org.sunsetware.phocid.data.Track
 import org.sunsetware.phocid.data.UnfilteredTrackIndex
 import org.sunsetware.phocid.data.normalize
 import org.sunsetware.phocid.data.recommend
+import org.sunsetware.phocid.data.recommendFromSeeds
 
 @RunWith(RobolectricTestRunner::class)
 class RecommendationsTest {
@@ -21,6 +23,10 @@ class RecommendationsTest {
 
     fun track(id: Long): Track {
         return InvalidTrack.copy(id = id)
+    }
+
+    fun track(id: Long, artists: List<String>, genres: List<String>): Track {
+        return InvalidTrack.copy(id = id, artists = artists, genres = genres)
     }
 
     fun features(vararg values: Double): List<Float> {
@@ -128,5 +134,96 @@ class RecommendationsTest {
         val result = recommend(seed, index, AnalysisIndex(entries))
         assertThat(result.map { it.id }.first()).isEqualTo(1L)
         assertThat(result.map { it.id }).hasSize(candidates.size + 1)
+    }
+
+    @Test
+    fun recommend_artistBlend_SameArtistPushedDown() {
+        val seed = track(1, listOf("A"), listOf("Rock"))
+        val sameArtist = track(2, listOf("A"), listOf("Rock"))
+        val otherArtist = track(3, listOf("B"), listOf("Rock"))
+        val index = libraryIndex(listOf(seed, sameArtist, otherArtist))
+        val entries =
+            mapOf(
+                1L to AnalysisEntry(1, 1, features(1.0)),
+                2L to AnalysisEntry(2, 1, features(1.0)),
+                3L to AnalysisEntry(3, 1, features(1.0, 1.0)),
+            )
+        // The feature-identical same-artist track is nudged behind the genre-identical, but
+        // different-artist, track by the artist-diversity term.
+        val result =
+            recommend(
+                seed,
+                index,
+                AnalysisIndex(entries),
+                metric = RecommendationMetric.ARTIST_BLEND,
+            )
+        assertThat(result.map { it.id }).containsExactly(1L, 3L, 2L)
+    }
+
+    @Test
+    fun recommend_pca_ProducesFullResult() {
+        val seed = track(1)
+        val candidates = (2L..12L).map { id -> track(id) }
+        val index = libraryIndex(listOf(seed) + candidates)
+        val entries =
+            mapOf(
+                1L to AnalysisEntry(1, 1, features(1.0, 1.0, 1.0, 1.0, 1.0)),
+                *(2L..12L)
+                    .map { id ->
+                        id to
+                            AnalysisEntry(
+                                id,
+                                1,
+                                features(
+                                    id * 1.0,
+                                    id % 3 * 1.0,
+                                    id % 5 * 1.0,
+                                    (id * 7) % 11 * 1.0,
+                                    0.5,
+                                ),
+                            )
+                    }
+                    .toTypedArray(),
+            )
+        val ids = candidates.map { it.id }.toSet()
+        val result =
+            recommend(
+                seed,
+                index,
+                AnalysisIndex(entries),
+                count = 5,
+                metric = RecommendationMetric.PCA,
+            )
+        assertThat(result.map { it.id }).hasSize(6)
+        assertThat(result.first().id).isEqualTo(1L)
+        assertThat(result.drop(1).map { it.id }.toSet()).isSubsetOf(ids)
+    }
+
+    @Test
+    fun recommendFromSeeds_RespectsArtistCap() {
+        val seed = track(1, listOf("A"), emptyList())
+        val a1 = track(2, listOf("A"), emptyList())
+        val a2 = track(3, listOf("A"), emptyList())
+        val a3 = track(4, listOf("A"), emptyList())
+        val b1 = track(5, listOf("B"), emptyList())
+        val index = libraryIndex(listOf(seed, a1, a2, a3, b1))
+        val entries =
+            mapOf(
+                1L to AnalysisEntry(1, 1, features(1.0)),
+                2L to AnalysisEntry(2, 1, features(1.0, 0.1)),
+                3L to AnalysisEntry(3, 1, features(1.0, 0.2)),
+                4L to AnalysisEntry(4, 1, features(1.0, 0.3)),
+                5L to AnalysisEntry(5, 1, features(5.0)),
+            )
+        // Only two same-artist tracks may be kept even though all of them are closer than b1.
+        val result =
+            recommendFromSeeds(
+                listOf(seed),
+                index,
+                AnalysisIndex(entries),
+                count = 10,
+                maxTracksPerArtist = 2,
+            )
+        assertThat(result.map { it.id }).containsExactly(2L, 3L, 5L)
     }
 }

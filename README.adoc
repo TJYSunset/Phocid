@@ -61,6 +61,8 @@ Although it should not contain sensitive information, you are responsible for ch
 
 Remember to clone the submodule with `git clone --recurse-submodules`.
 
+Run `./gradlew :app:assembleDebug` or `./gradlew :app:assemble`. All dependencies can be installed with `nix develop`.
+
 The audio-analysis native library (`libbliss_jni.so`) is checked in for all four ABIs, so a plain build doesn't need Rust. To rebuild it, see `deps/BlissAnalyzer/README.md`, or pass `-PwithRust` to Gradle after installing `cargo-ndk` and an Android NDK.
 
 == Contributing

@@ -88,7 +88,8 @@ class MainApplication : Application() {
                         LibraryIndex(trackIndex, tuple.collator, tuple.blacklist, tuple.whitelist)
                     }
 
-                playlistManager = PlaylistManager(context, defaultScope, preferences, libraryIndex)
+                playlistManager =
+                    PlaylistManager(context, defaultScope, preferences, libraryIndex, analysisIndex)
                 playlistManager.initialize()
 
                 analysisManager = AnalysisManager(context, defaultScope)

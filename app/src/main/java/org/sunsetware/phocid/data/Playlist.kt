@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalSerializationApi::class)
+@file:OptIn(ExperimentalSerializationApi::class, ExperimentalCoroutinesApi::class)
 
 package org.sunsetware.phocid.data
 
@@ -9,6 +9,7 @@ import android.net.Uri
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -20,14 +21,17 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.os.bundleOf
 import com.ibm.icu.text.DateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.io.path.Path
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.relativeToOrSelf
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -77,10 +82,20 @@ enum class SpecialPlaylist(
         0,
         Icons.Outlined.FavoriteBorder,
         Color(0xffd2849c),
-    )
+    ),
+    DAILY_MIX(
+        UUID.fromString("00000000-0000-8000-8000-000000000001"),
+        R.string.playlist_special_daily_mix,
+        1,
+        Icons.AutoMirrored.Outlined.QueueMusic,
+        Color(0xff7f9cf5),
+    ),
 }
 
 val SpecialPlaylistLookup = SpecialPlaylist.entries.associateBy { it.key }
+
+private const val DAILY_MIX_DEBOUNCE_MILLIS = 2000L
+private const val DAILY_MIX_SEED_COUNT = 4
 
 @Stable
 class PlaylistManager(
@@ -88,11 +103,13 @@ class PlaylistManager(
     private val coroutineScope: CoroutineScope,
     private val preferences: StateFlow<Preferences>,
     private val libraryIndex: StateFlow<LibraryIndex>,
+    private val analysisIndex: StateFlow<AnalysisIndex>,
 ) : AutoCloseable {
     private lateinit var _playlists: MutableStateFlow<Map<UUID, Playlist>>
     lateinit var playlists: StateFlow<Map<UUID, RealizedPlaylist>>
     private lateinit var saveManager: SaveManager<Map<String, Playlist>>
     private lateinit var syncJob: Job
+    private lateinit var dailyMixJob: Job
     private lateinit var shortcutJob: Job
 
     private val syncMutex = Mutex()
@@ -105,7 +122,11 @@ class PlaylistManager(
             MutableStateFlow(
                 loadCbor<Map<String, Playlist>>(context, PLAYLISTS_FILE_NAME, false)?.mapKeys {
                     UUID.fromString(it.key)
-                } ?: mapOf(SpecialPlaylist.FAVORITES.key to Playlist(""))
+                }
+                    ?: mapOf(
+                        SpecialPlaylist.FAVORITES.key to Playlist(""),
+                        SpecialPlaylist.DAILY_MIX.key to Playlist(""),
+                    )
             )
         playlists =
             _playlists.combine(
@@ -129,6 +150,61 @@ class PlaylistManager(
         syncJob =
             coroutineScope.launch {
                 _playlists.onEach { if (syncPending.get()) syncPlaylists() }.collect()
+            }
+
+        dailyMixJob =
+            coroutineScope.launch {
+                preferences
+                    .combine(coroutineScope, libraryIndex, analysisIndex) { p, _, ai ->
+                        DailyMixRoundKey(
+                            enabled = p.dailyMixEnabled,
+                            epochDay = LocalDate.now().toEpochDay(),
+                            restockToken = p.dailyMixRestockToken,
+                            metric = p.radioMetric,
+                            count = p.radioCount,
+                            favoritesDigest = favoritesDigest(),
+                            analyzedCount = ai.entries.values.count { it.features != null },
+                        )
+                    }
+                    .debounce(DAILY_MIX_DEBOUNCE_MILLIS)
+                    .collect { key ->
+                        if (!key.enabled) {
+                            updatePlaylist(SpecialPlaylist.DAILY_MIX.key, setSyncPending = false) {
+                                it.copy(entries = emptyList())
+                            }
+                            return@collect
+                        }
+                        val favorites =
+                            playlists.value[SpecialPlaylist.FAVORITES.key]?.validTracks.orEmpty()
+                        if (favorites.isEmpty()) {
+                            updatePlaylist(SpecialPlaylist.DAILY_MIX.key, setSyncPending = false) {
+                                it.copy(entries = emptyList())
+                            }
+                            return@collect
+                        }
+                        // Deterministic per day so the playlist only changes once a day, and on a
+                        // manual restock that bumps the token.
+                        val rng = Random(dailyMixSeed(key.epochDay, key.restockToken))
+                        val seedCount =
+                            minOf(DAILY_MIX_SEED_COUNT, favorites.size - 1).coerceAtLeast(1)
+                        val seeds = favorites.shuffled(rng).take(seedCount)
+                        val tracks =
+                            seeds +
+                                recommendFromSeeds(
+                                    seeds,
+                                    libraryIndex.value,
+                                    analysisIndex.value,
+                                    count = key.count,
+                                    metric = key.metric,
+                                )
+                        val paths = tracks.distinctBy { it.id }.map { it.path }.take(key.count)
+                        updatePlaylist(SpecialPlaylist.DAILY_MIX.key, setSyncPending = false) {
+                            it.copy(
+                                entries =
+                                    paths.map { path -> PlaylistEntry(UUID.randomUUID(), path) }
+                            )
+                        }
+                    }
             }
         shortcutJob =
             coroutineScope.launch {
@@ -195,6 +271,7 @@ class PlaylistManager(
         saveManager.close()
         syncJob.cancel()
         shortcutJob.cancel()
+        dailyMixJob.cancel()
     }
 
     fun updatePlaylist(
@@ -418,6 +495,29 @@ class PlaylistManager(
                     .show()
             }
         }
+    }
+
+    private data class DailyMixRoundKey(
+        val enabled: Boolean,
+        val epochDay: Long,
+        val restockToken: Int,
+        val metric: RecommendationMetric,
+        val count: Int,
+        val favoritesDigest: String,
+        val analyzedCount: Int,
+    )
+
+    private fun favoritesDigest(): String {
+        return playlists.value[SpecialPlaylist.FAVORITES.key]
+            ?.validTracks
+            ?.map { it.id }
+            ?.sorted()
+            ?.joinToString(",")
+            .orEmpty()
+    }
+
+    private fun dailyMixSeed(epochDay: Long, restockToken: Int): Long {
+        return epochDay * 31 + restockToken
     }
 
     fun toggleFavorite(track: Track) {

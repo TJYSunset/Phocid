@@ -88,6 +88,9 @@ class UiManager(
     val currentAnalysisIndex: AnalysisIndex
         get() = analysisIndex.value
 
+    val currentPreferences: Preferences
+        get() = preferences.value
+
     private val _topLevelScreenStack = MutableStateFlow(emptyList<TopLevelScreen>())
     val topLevelScreenStack = _topLevelScreenStack.asStateFlow()
 

@@ -107,12 +107,27 @@ fun trackMenuItems(
         }
     val radio =
         MenuItem.Button(Strings[R.string.track_play_radio], Icons.Filled.Radio) {
+            val preferences = uiManager.currentPreferences
+            val seedArtistIds = track.artists.toSet()
+            val excludeIds =
+                if (preferences.radioPreferDifferentArtists) {
+                    uiManager.currentLibraryIndex.tracks.values
+                        .filter { other ->
+                            other.artists.toSet().intersect(seedArtistIds).isNotEmpty()
+                        }
+                        .map { it.id }
+                        .toSet()
+                } else {
+                    emptySet()
+                }
             val recommendations =
                 recommend(
                     track,
                     uiManager.currentLibraryIndex,
                     uiManager.currentAnalysisIndex,
-                    excludeIds = emptySet(),
+                    excludeIds = excludeIds,
+                    count = preferences.radioCount,
+                    metric = preferences.radioMetric,
                 )
             if (recommendations.isEmpty()) {
                 uiManager.toast(

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AdsClick
@@ -44,11 +45,13 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.DataObject
+import androidx.compose.material.icons.filled.Diversity1
 import androidx.compose.material.icons.filled.DoNotTouch
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.FolderSpecial
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.FormatColorReset
+import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.Home
@@ -76,6 +79,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tab
+import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -139,6 +143,7 @@ import org.sunsetware.phocid.data.HighResArtworkPreference
 import org.sunsetware.phocid.data.LyricsDisplayPreference
 import org.sunsetware.phocid.data.PlayerManager
 import org.sunsetware.phocid.data.Preferences
+import org.sunsetware.phocid.data.RecommendationMetric
 import org.sunsetware.phocid.data.ShapePreference
 import org.sunsetware.phocid.data.TabStylePreference
 import org.sunsetware.phocid.globals.Strings
@@ -160,7 +165,16 @@ import org.sunsetware.phocid.utils.roundToIntOrZero
 object PreferencesScreen : TopLevelScreen() {
     private val lazyListState = LazyListState()
     private val pages =
-        listOf(Interface, HomeScreen, NowPlaying, Playback, Indexing, Miscellaneous, About)
+        listOf(
+            Interface,
+            HomeScreen,
+            NowPlaying,
+            Playback,
+            Recommendations,
+            Indexing,
+            Miscellaneous,
+            About,
+        )
 
     @Composable
     override fun Compose(viewModel: MainViewModel) {
@@ -770,6 +784,61 @@ private val Playback =
                 onClick = {
                     if (!playerManager.openSystemEqualizer(context)) {
                         uiManager.toast(Strings[R.string.toast_cant_open_system_equalizer])
+                    }
+                },
+            ),
+        ),
+    )
+
+private val Recommendations =
+    Page(
+        R.string.preferences_recommendations,
+        Icons.Filled.BarChart,
+        listOf(
+            Item.SingleChoice(
+                title = { Strings[R.string.preferences_recommendation_metric] },
+                itemName = { Strings[it.stringId] },
+                icon = Icons.Filled.Functions,
+                options = RecommendationMetric.entries,
+                value = { it.radioMetric },
+                onSetValue = { preference, new -> preference.copy(radioMetric = new) },
+            ),
+            Item.Slider(
+                title = { Strings[R.string.preferences_recommendation_count] },
+                numberFormatter = { it.toInt().toString() },
+                icon = Icons.Filled.TableRows,
+                value = { it.radioCount.toFloat() },
+                default = 50f,
+                min = 10f,
+                max = 250f,
+                steps = 24,
+                onSetValue = { preference, new -> preference.copy(radioCount = new.toInt()) },
+            ),
+            Item.Toggle(
+                title = { Strings[R.string.preferences_recommendation_prefer_different_artists] },
+                subtitle = {
+                    Strings[R.string.preferences_recommendation_prefer_different_artists_subtitle]
+                },
+                icon = Icons.Filled.Diversity1,
+                value = { it.radioPreferDifferentArtists },
+                onSetValue = { preferences, new ->
+                    preferences.copy(radioPreferDifferentArtists = new)
+                },
+            ),
+            Item.Toggle(
+                title = { Strings[R.string.preferences_recommendation_daily_mix] },
+                subtitle = { Strings[R.string.preferences_recommendation_daily_mix_subtitle] },
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                value = { it.dailyMixEnabled },
+                onSetValue = { preferences, new -> preferences.copy(dailyMixEnabled = new) },
+            ),
+            Item.Clickable(
+                title = { Strings[R.string.preferences_recommendation_daily_mix_restock] },
+                subtitle = { null },
+                icon = Icons.Filled.Refresh,
+                onClick = {
+                    updatePreferences {
+                        it.copy(dailyMixRestockToken = it.dailyMixRestockToken + 1)
                     }
                 },
             ),
