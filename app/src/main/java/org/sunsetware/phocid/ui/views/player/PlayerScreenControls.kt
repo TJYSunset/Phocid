@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -44,9 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.sunsetware.phocid.R
 import org.sunsetware.phocid.TNUM
@@ -63,6 +60,7 @@ import org.sunsetware.phocid.ui.theme.contentColor
 import org.sunsetware.phocid.ui.theme.contentColorVariant
 import org.sunsetware.phocid.ui.theme.darken
 import org.sunsetware.phocid.ui.views.MenuItem
+import org.sunsetware.phocid.utils.awaitNextFrame
 import org.sunsetware.phocid.utils.roundToIntOrZero
 
 @Immutable
@@ -249,7 +247,6 @@ class PlayerScreenControlsDefaultBase(
         onToggleCurrentTrackIsFavorite: () -> Unit,
         onToggleUseCountdown: () -> Unit,
     ) {
-        val context = LocalContext.current
         var progress by remember { mutableFloatStateOf(0f) }
         val progressSeconds by
             remember(currentTrack) {
@@ -261,8 +258,6 @@ class PlayerScreenControlsDefaultBase(
 
         // Update progress
         LaunchedEffect(currentTrack) {
-            val frameTime = (1f / context.display.refreshRate).toDouble().milliseconds
-
             while (isActive) {
                 val currentPosition = currentPosition()
                 if (!isDraggingProgressSlider) {
@@ -270,7 +265,8 @@ class PlayerScreenControlsDefaultBase(
                         (currentPosition.toFloat() / (currentTrack.duration.inWholeMilliseconds))
                             .takeIf { !it.isNaN() } ?: 0f
                 }
-                delay(frameTime)
+                // Paused while the activity is stopped, unlike a plain delay().
+                awaitNextFrame()
             }
         }
 
