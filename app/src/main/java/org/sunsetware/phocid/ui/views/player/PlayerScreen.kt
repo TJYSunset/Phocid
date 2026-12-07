@@ -101,37 +101,41 @@ fun PlayerScreen(dragLock: DragLock, viewModel: MainViewModel = viewModel()) {
 
     val playerState by playerManager.state.collectAsStateWithLifecycle()
     val playerTransientStateVersion by
-        playerManager.transientState
-            .map(coroutineScope) { it.version }
+        remember(playerManager, coroutineScope) {
+                playerManager.transientState.map(coroutineScope) { it.version }
+            }
             .collectAsStateWithLifecycle()
     val playQueue by
-        playerManager.state
-            .combine(coroutineScope, viewModel.libraryIndex) { state, library ->
-                val trackCounts = mutableMapOf<Long, Int>()
-                state.actualPlayQueue
-                    .mapIndexed { index, id -> library.tracks[id] ?: InvalidTrack }
-                    .map { track ->
-                        val occurrence = trackCounts.getOrPut(track.id) { 0 }
-                        trackCounts[track.id] = trackCounts[track.id]!! + 1
-                        (Pair(track.id, occurrence) as Any) to track
-                    }
+        remember(playerManager, viewModel.libraryIndex, coroutineScope) {
+                playerManager.state.combine(coroutineScope, viewModel.libraryIndex) { state, library
+                    ->
+                    val trackCounts = mutableMapOf<Long, Int>()
+                    state.actualPlayQueue
+                        .mapIndexed { index, id -> library.tracks[id] ?: InvalidTrack }
+                        .map { track ->
+                            val occurrence = trackCounts.getOrPut(track.id) { 0 }
+                            trackCounts[track.id] = trackCounts[track.id]!! + 1
+                            (Pair(track.id, occurrence) as Any) to track
+                        }
+                }
             }
             .collectAsStateWithLifecycle()
-    val currentTrack by remember {
-        playerManager.state
-            .combine(viewModel.libraryIndex) { state, library ->
-                if (state.actualPlayQueue.isEmpty()) null
-                else library.tracks[state.actualPlayQueue[state.currentIndex]]
+    val currentTrack by
+        remember(playerManager, viewModel.libraryIndex) {
+                playerManager.state
+                    .combine(viewModel.libraryIndex) { state, library ->
+                        if (state.actualPlayQueue.isEmpty()) null
+                        else library.tracks[state.actualPlayQueue[state.currentIndex]]
+                    }
+                    .filterNotNull()
             }
-            .filterNotNull()
-    }
-        .collectAsStateWithLifecycle(
-            initialValue =
-                if (playerState.actualPlayQueue.isEmpty()) InvalidTrack
-                else
-                    libraryIndex.tracks[playerState.actualPlayQueue[playerState.currentIndex]]
-                        ?: InvalidTrack,
-        )
+            .collectAsStateWithLifecycle(
+                initialValue =
+                    if (playerState.actualPlayQueue.isEmpty()) InvalidTrack
+                    else
+                        libraryIndex.tracks[playerState.actualPlayQueue[playerState.currentIndex]]
+                            ?: InvalidTrack,
+            )
     val currentTrackIndex = playerState.currentIndex
     val playlists by viewModel.playlistManager.playlists.collectAsStateWithLifecycle()
     val currentTrackIsFavorite =
@@ -158,13 +162,20 @@ fun PlayerScreen(dragLock: DragLock, viewModel: MainViewModel = viewModel()) {
             }
         }
     val isPlaying by
-        playerManager.transientState
-            .map(coroutineScope) { it.isPlaying }
+        remember(playerManager, coroutineScope) {
+                playerManager.transientState.map(coroutineScope) { it.isPlaying }
+            }
             .collectAsStateWithLifecycle()
     val repeat by
-        playerManager.state.map(coroutineScope) { it.repeat }.collectAsStateWithLifecycle()
+        remember(playerManager, coroutineScope) {
+                playerManager.state.map(coroutineScope) { it.repeat }
+            }
+            .collectAsStateWithLifecycle()
     val shuffle by
-        playerManager.state.map(coroutineScope) { it.shuffle }.collectAsStateWithLifecycle()
+        remember(playerManager, coroutineScope) {
+                playerManager.state.map(coroutineScope) { it.shuffle }
+            }
+            .collectAsStateWithLifecycle()
 
     val defaultColor = LocalThemeAccent.current
     val artworkColor = remember {

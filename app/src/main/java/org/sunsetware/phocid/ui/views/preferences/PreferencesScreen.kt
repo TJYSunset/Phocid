@@ -223,9 +223,13 @@ private class PreferencesSubscreen(private val page: Page) : TopLevelScreen() {
         val coroutineScope = rememberCoroutineScope()
         val preferences by viewModel.preferences.collectAsStateWithLifecycle()
         val filteredTrackCount by
-            viewModel.unfilteredTrackIndex
-                .combine(coroutineScope, viewModel.libraryIndex) { unfiltered, filtered ->
-                    unfiltered.tracks.size - filtered.tracks.size
+            remember(viewModel, coroutineScope) {
+                    viewModel.unfilteredTrackIndex.combine(
+                        coroutineScope,
+                        viewModel.libraryIndex,
+                    ) { unfiltered, filtered ->
+                        unfiltered.tracks.size - filtered.tracks.size
+                    }
                 }
                 .collectAsStateWithLifecycle()
         val logcatDumpPath = remember {

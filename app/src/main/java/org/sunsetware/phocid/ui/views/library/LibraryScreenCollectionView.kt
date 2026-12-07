@@ -883,8 +883,7 @@ fun LibraryScreenCollectionView(
     val cardsLazyListState = state.cardsLazyListState
     val tracksLazyListState = state.tracksLazyListState
     val info by
-        state.info
-            .filterNotNull()
+        remember(state.info) { state.info.filterNotNull() }
             .collectAsStateWithLifecycle(state.info.value ?: InvalidCollectionViewInfo)
     val items by multiSelectState.items.collectAsStateWithLifecycle()
     val itemInfos = remember(items) { items.map { it.value.info } }

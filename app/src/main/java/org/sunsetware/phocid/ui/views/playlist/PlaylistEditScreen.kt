@@ -44,8 +44,7 @@ import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.core.view.ViewCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.UUID
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import org.apache.commons.io.FilenameUtils
 import org.sunsetware.phocid.Dialog
 import org.sunsetware.phocid.MainViewModel
@@ -85,10 +84,11 @@ class PlaylistEditScreen(private val playlistKey: UUID) : TopLevelScreen() {
         val playlistManager = viewModel.playlistManager
         val playlists by playlistManager.playlists.collectAsStateWithLifecycle()
         val playlist = playlists[playlistKey]
-        val playlistName by remember {
-            playlistManager.playlists.map { it[playlistKey]?.displayName }.filterNotNull()
-        }
-            .collectAsState(playlist?.displayName)
+        val playlistName by
+            remember(playlistManager, playlistKey) {
+                    playlistManager.playlists.mapNotNull { it[playlistKey]?.displayName }
+                }
+                .collectAsState(playlist?.displayName)
 
         var reorderingPlaylist by remember { mutableStateOf(null as List<RealizedPlaylistEntry>?) }
         var reorderInfo by remember { mutableStateOf(null as Pair<Int, Int>?) }

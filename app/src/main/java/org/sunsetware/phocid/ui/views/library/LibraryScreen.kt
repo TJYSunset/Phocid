@@ -180,16 +180,18 @@ fun LibraryScreen(
     val collectionViewStack by
         uiManager.libraryScreenCollectionViewStack.collectAsStateWithLifecycle()
     val collectionInfos by
-        uiManager.libraryScreenCollectionViewStack
-            .flatMapLatest(coroutineScope) { states ->
-                states.map { it.info }.combine(coroutineScope)
+        remember(uiManager, coroutineScope) {
+                uiManager.libraryScreenCollectionViewStack
+                    .flatMapLatest(coroutineScope) { states ->
+                        states.map { it.info }.combine(coroutineScope)
+                    }
+                    .runningReduce(coroutineScope) { last, current ->
+                        current.mapIndexed { index, info ->
+                            info ?: (last.getOrNull(index) ?: InvalidCollectionViewInfo)
+                        }
+                    }
+                    .map(coroutineScope) { infos -> infos.map { it ?: InvalidCollectionViewInfo } }
             }
-            .runningReduce(coroutineScope) { last, current ->
-                current.mapIndexed { index, info ->
-                    info ?: (last.getOrNull(index) ?: InvalidCollectionViewInfo)
-                }
-            }
-            .map(coroutineScope) { infos -> infos.map { it ?: InvalidCollectionViewInfo } }
             .collectAsStateWithLifecycle()
     val currentCollection = collectionViewStack.lastOrNull()
     val currentCollectionType = collectionInfos.lastOrNull()?.type
@@ -748,20 +750,24 @@ private fun BottomBar(
 
     val playerState by playerManager.state.collectAsStateWithLifecycle()
     val currentTrack by
-        playerManager.state
-            .map(coroutineScope) { state ->
-                val id = state.actualPlayQueue.getOrNull(state.currentIndex)
-                if (id != null) libraryIndex.tracks[id] ?: InvalidTrack else null
+        remember(playerManager, libraryIndex, coroutineScope) {
+                playerManager.state
+                    .map(coroutineScope) { state ->
+                        val id = state.actualPlayQueue.getOrNull(state.currentIndex)
+                        if (id != null) libraryIndex.tracks[id] ?: InvalidTrack else null
+                    }
+                    .runningReduce(coroutineScope) { last, current -> current ?: last }
             }
-            .runningReduce(coroutineScope) { last, current -> current ?: last }
             .collectAsStateWithLifecycle()
     val isPlaying by
-        playerManager.transientState
-            .map(coroutineScope) { it.isPlaying }
+        remember(playerManager, coroutineScope) {
+                playerManager.transientState.map(coroutineScope) { it.isPlaying }
+            }
             .collectAsStateWithLifecycle()
     val playerTransientStateVersion by
-        playerManager.transientState
-            .map(coroutineScope) { it.version }
+        remember(playerManager, coroutineScope) {
+                playerManager.transientState.map(coroutineScope) { it.version }
+            }
             .collectAsStateWithLifecycle()
 
     val animatedThemeAccent = animateColorAsState(LocalThemeAccent.current)
