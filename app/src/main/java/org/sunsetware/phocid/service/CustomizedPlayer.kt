@@ -118,8 +118,9 @@ class CustomizedPlayer(val inner: ExoPlayer) : ForwardingPlayer(inner) {
 }
 
 @UnstableApi
-fun CustomizedPlayer(context: Context): CustomizedPlayer {
+fun CustomizedPlayer(context: Context, maxSeekToPreviousPositionMs: Long): CustomizedPlayer {
     return ExoPlayer.Builder(context)
+        .setMaxSeekToPreviousPositionMs(maxSeekToPreviousPositionMs)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

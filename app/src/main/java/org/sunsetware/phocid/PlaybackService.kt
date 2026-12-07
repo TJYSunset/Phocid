@@ -80,7 +80,12 @@ class PlaybackService : MediaLibraryService() {
             Thread.sleep(1)
         }
 
-        val player = CustomizedPlayer(this)
+        val player =
+            CustomizedPlayer(
+                this,
+                GlobalData.preferences.value.previousButtonRestartsCurrentTrack
+                    .maxSeekToPreviousPositionMs,
+            )
 
         // Integrate with system equalizer.
         sendBroadcast(
@@ -112,6 +117,9 @@ class PlaybackService : MediaLibraryService() {
                     reshuffleOnRepeat = preferences.reshuffleOnRepeat
                     defaultShuffleModeTrack = preferences.defaultShuffleModeTrack
                     defaultShuffleModeList = preferences.defaultShuffleModeList
+                    player.inner.setMaxSeekToPreviousPositionMs(
+                        preferences.previousButtonRestartsCurrentTrack.maxSeekToPreviousPositionMs,
+                    )
                 }
                 .collect()
         }

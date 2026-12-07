@@ -224,6 +224,9 @@
     <string name="preferences_playlist_io_settings_ignore_case">忽略檔名大小寫</string>
     <string name="preferences_playlist_io_settings_ignore_location">忽略檔案位置</string>
     <string name="preferences_playlist_io_settings_remove_invalid">移除未解析的音軌</string>
+    <string name="preferences_previous_button_restarts_current_track">「上一首」按鈕改為重新播放當前曲目</string>
+    <string name="preferences_previous_button_restarts_current_track_after">播放 {0, plural, other {#}} 秒後</string>
+    <string name="preferences_previous_button_restarts_current_track_never">從不</string>
     <string name="preferences_pure_background_color">純黑/純白背景</string>
     <string name="preferences_reshuffle_on_repeat">重複時重新隨機排列（實驗性）</string>
     <string name="preferences_scan_progress_timeout">過多久之後顯示掃描進度</string>

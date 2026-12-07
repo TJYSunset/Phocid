@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.ShapeLine
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.ShuffleOn
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.SpaceDashboard
 import androidx.compose.material.icons.filled.Subtitles
@@ -139,6 +140,7 @@ import org.sunsetware.phocid.data.HighResArtworkPreference
 import org.sunsetware.phocid.data.LyricsDisplayPreference
 import org.sunsetware.phocid.data.PlayerManager
 import org.sunsetware.phocid.data.Preferences
+import org.sunsetware.phocid.data.PreviousButtonRestartsCurrentTrack
 import org.sunsetware.phocid.data.ShapePreference
 import org.sunsetware.phocid.data.TabStylePreference
 import org.sunsetware.phocid.globals.Strings
@@ -739,6 +741,23 @@ private val Playback =
                 icon = Icons.Filled.Pause,
                 value = { it.pauseOnFocusLoss },
                 onSetValue = { preferences, new -> preferences.copy(pauseOnFocusLoss = new) },
+            ),
+            Item.SingleChoice(
+                title = { Strings[R.string.preferences_previous_button_restarts_current_track] },
+                itemName = {
+                    if (it == PreviousButtonRestartsCurrentTrack.NEVER) {
+                        Strings[R.string.preferences_previous_button_restarts_current_track_never]
+                    } else {
+                        Strings[R.string.preferences_previous_button_restarts_current_track_after]
+                            .icuFormat(it.seconds)
+                    }
+                },
+                icon = Icons.Filled.SkipPrevious,
+                options = PreviousButtonRestartsCurrentTrack.entries,
+                value = { it.previousButtonRestartsCurrentTrack },
+                onSetValue = { preferences, new ->
+                    preferences.copy(previousButtonRestartsCurrentTrack = new)
+                },
             ),
             Item.Toggle(
                 title = { Strings[R.string.preferences_reshuffle_on_repeat] },

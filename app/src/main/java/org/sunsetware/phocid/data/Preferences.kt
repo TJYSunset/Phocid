@@ -75,6 +75,8 @@ data class Preferences(
     val reshuffleOnRepeat: Boolean = false,
     val defaultShuffleModeTrack: DefaultShuffleMode = DefaultShuffleMode.KEEP_CURRENT,
     val defaultShuffleModeList: DefaultShuffleMode = DefaultShuffleMode.KEEP_CURRENT,
+    val previousButtonRestartsCurrentTrack: PreviousButtonRestartsCurrentTrack =
+        PreviousButtonRestartsCurrentTrack.AFTER_3_SECONDS,
     val audioOffloading: Boolean = false,
     // Indexing
     val advancedMetadataExtraction: Boolean = false,
@@ -284,6 +286,17 @@ enum class DefaultShuffleMode(val stringId: Int) {
     KEEP_CURRENT(R.string.preferences_default_shuffle_mode_keep_current),
     OFF(R.string.preferences_default_shuffle_mode_off),
     ON(R.string.preferences_default_shuffle_mode_on),
+}
+
+@Serializable
+enum class PreviousButtonRestartsCurrentTrack(val seconds: Int?) {
+    AFTER_3_SECONDS(3),
+    AFTER_10_SECONDS(10),
+    AFTER_30_SECONDS(30),
+    NEVER(null);
+
+    val maxSeekToPreviousPositionMs: Long
+        get() = seconds?.let { it * 1_000L } ?: Long.MAX_VALUE
 }
 
 @Serializable
