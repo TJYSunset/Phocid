@@ -2,21 +2,25 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
-    alias(libs.plugins.jetbrainsKotlinAndroid)
     alias(libs.plugins.compose.compiler)
     kotlin("plugin.serialization") version "2.0.0"
-    id("com.ncorti.ktfmt.gradle") version "0.23.0"
-    id("com.jaredsburrows.license") version "0.9.8"
+    id("com.ncorti.ktfmt.gradle") version "0.29.0"
+    id("com.jaredsburrows.license") version "0.9.91"
 }
 
 android {
     namespace = "org.sunsetware.phocid"
-    compileSdk = 36
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
+    }
 
     defaultConfig {
         applicationId = "org.sunsetware.phocid"
         minSdk = 30
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 20260610
         versionName = "20260610"
 
@@ -32,11 +36,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("debug").apply {
-                // Disable v2 signing and force enable v3 signing for modern Android (9+)
-                enableV2Signing = false
-                enableV3Signing = true
-            }
+            signingConfig =
+                signingConfigs.getByName("debug").apply {
+                    // Disable v2 signing and force enable v3 signing for modern Android (9+)
+                    enableV2Signing = false
+                    enableV3Signing = true
+                }
         }
     }
     compileOptions {
@@ -70,6 +75,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.documentfile)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

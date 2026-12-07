@@ -27,7 +27,7 @@
         android:largeHeap="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Phocid"
-        tools:targetApi="36">
+        tools:targetApi="37">
         <activity
             android:name=".MainActivity"
             android:exported="true"
