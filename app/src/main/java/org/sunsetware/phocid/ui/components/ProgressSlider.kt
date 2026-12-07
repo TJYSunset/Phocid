@@ -21,8 +21,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -56,6 +58,8 @@ fun ProgressSlider(
     color: Color = LocalContentColor.current,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    val sliderState = rememberSliderState(value = value)
+    SideEffect { sliderState.value = value }
     val transparentColor = color.copy(alpha = color.alpha * INACTIVE_ALPHA)
     val colors =
         SliderColors(
@@ -71,7 +75,7 @@ fun ProgressSlider(
             disabledInactiveTickColor = color,
         )
     Slider(
-        value = value,
+        state = sliderState,
         onValueChange = onValueChange,
         modifier = modifier.height(16.dp).negativePadding(horizontal = 22.dp),
         onValueChangeFinished = onValueChangeFinished,
@@ -149,9 +153,9 @@ fun ProgressSliderTrack(
             heightFraction,
             with(sliderState) {
                 lerpInv(
-                        valueRange.start,
-                        valueRange.endInclusive,
-                        value.coerceInOrMin(valueRange.start, valueRange.endInclusive),
+                        trackRange.start,
+                        trackRange.endInclusive,
+                        value.coerceInOrMin(trackRange.start, trackRange.endInclusive),
                     )
                     .coerceIn(0f, 1f)
             },

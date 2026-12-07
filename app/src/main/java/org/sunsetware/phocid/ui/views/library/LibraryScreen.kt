@@ -65,6 +65,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -72,6 +73,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -953,15 +955,23 @@ private inline fun ViewSettings(
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 if (gridSize != null) {
+                    val sliderState =
+                        remember(maxGridSize) {
+                            SliderState(
+                                gridSize.toFloat(),
+                                (maxGridSize - 1).coerceAtLeast(0),
+                                0f..maxGridSize.toFloat(),
+                            )
+                        }
+                    SideEffect { sliderState.value = gridSize.toFloat() }
+
                     Text(
                         text = Strings[R.string.view_settings_grid_size],
                         style = Typography.labelLarge,
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Slider(
-                        value = gridSize.toFloat(),
-                        valueRange = 0f..maxGridSize.toFloat(),
-                        steps = (maxGridSize - 1).coerceAtLeast(0),
+                        state = sliderState,
                         onValueChange = { onSetGridSize(it.roundToIntOrZero()) },
                     )
                     Spacer(modifier = Modifier.height(16.dp))
