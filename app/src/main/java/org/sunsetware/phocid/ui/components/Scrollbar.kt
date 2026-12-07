@@ -249,7 +249,7 @@ inline fun ScrollbarThumb(
                                                 totalItemsCount)
                                             .roundToIntOrZero()
                                             .coerceAtMost(totalItemsCount - 1)
-                                            .coerceAtLeast(0)
+                                            .coerceAtLeast(0),
                                     )
                                 }
                             }
@@ -257,7 +257,7 @@ inline fun ScrollbarThumb(
                         isThumbDragging = false
                         onSetIsThumbDragging(false)
                     }
-                }
+                },
     ) {
         content()
         Box(
@@ -277,7 +277,7 @@ inline fun ScrollbarThumb(
                             )
                         }
                     }
-                    .fillMaxSize()
+                    .fillMaxSize(),
         )
     }
 }
@@ -320,9 +320,9 @@ inline fun Scrollbar(
         // snapshotFlow only resumes when the observed states change, instead of polling, which
         // would keep waking the CPU even while the app is in background.
         snapshotFlow {
-                (thumbRange.first > 0 || thumbRange.second < 1) &&
-                    (state.isScrollInProgress || isScrollbarDragging)
-            }
+            (thumbRange.first > 0 || thumbRange.second < 1) &&
+                (state.isScrollInProgress || isScrollbarDragging)
+        }
             .collect { isScrolling ->
                 if (alpha.targetValue != 1f && isScrolling) {
                     coroutineScope.launch { alpha.animateTo(1f, scrollbarEnter) }
@@ -403,9 +403,9 @@ inline fun Scrollbar(
         // snapshotFlow only resumes when the observed states change, instead of polling, which
         // would keep waking the CPU even while the app is in background.
         snapshotFlow {
-                (thumbRange.first > 0 || thumbRange.second < 1) &&
-                    (state.isScrollInProgress || isScrollbarDragging)
-            }
+            (thumbRange.first > 0 || thumbRange.second < 1) &&
+                (state.isScrollInProgress || isScrollbarDragging)
+        }
             .collect { isScrolling ->
                 if (alpha.targetValue != 1f && isScrolling) {
                     coroutineScope.launch { alpha.animateTo(1f, scrollbarEnter) }

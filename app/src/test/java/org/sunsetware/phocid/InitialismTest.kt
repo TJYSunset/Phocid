@@ -29,13 +29,13 @@ class InitialismTest {
                 "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわゐゑをん"
                     .codePoints()
                     .toList()
-                    .joinToString("") { UCharacter.toString(it).initialLetter(Locale.ROOT) }
+                    .joinToString("") { UCharacter.toString(it).initialLetter(Locale.ROOT) },
             )
             .isEqualTo("あああああかかかかかさささささたたたたたなななななはははははまままままやややらららららわわわわん")
         assertThat(
                 "びぴヒビピﾋぁぃぅぇぉゔ".codePoints().toList().joinToString("") {
                     UCharacter.toString(it).initialLetter(Locale.ROOT)
-                }
+                },
             )
             .isEqualTo("ははははははああああああ")
     }

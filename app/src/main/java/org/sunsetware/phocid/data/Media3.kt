@@ -70,9 +70,9 @@ fun Player.restorePlayerState(state: PlayerState, unfilteredTrackIndex: Unfilter
     setMediaItems(
         state.actualPlayQueue.mapIndexedNotNull { index, id ->
             unfilteredTrackIndex.tracks[id]?.getMediaItem(
-                state.unshuffledPlayQueueMapping?.indexOf(index)
+                state.unshuffledPlayQueueMapping?.indexOf(index),
             )
-        }
+        },
     )
     seekTo(state.currentIndex, state.currentPosition)
     repeatMode = state.repeat
@@ -120,22 +120,19 @@ fun transformMediaSessionCallbackItems(
     /** These only contain valid [MediaItem.mediaId]s; all other fields are null */
     mediaItems: List<MediaItem>,
 ): List<MediaItem> {
-    var items =
-        mediaItems.mapNotNull {
-            val trackId = it.mediaId.toLongOrNull()
-            if (trackId != null) libraryIndex.tracks[it.mediaId.toLongOrNull()]?.getMediaItem(null)
-            else it
-        }
+    var items = mediaItems.mapNotNull {
+        val trackId = it.mediaId.toLongOrNull()
+        if (trackId != null) libraryIndex.tracks[it.mediaId.toLongOrNull()]?.getMediaItem(null)
+        else it
+    }
     while (items.any { it.mediaId.firstOrNull()?.isDigit() == false }) {
-        items =
-            items.flatMap {
-                if (it.mediaMetadata.mediaType != MediaMetadata.MEDIA_TYPE_MUSIC) {
-                    getChildMediaItems(preferences, libraryIndex, playlists, it.mediaId)
-                        ?: emptyList()
-                } else {
-                    listOf(it)
-                }
+        items = items.flatMap {
+            if (it.mediaMetadata.mediaType != MediaMetadata.MEDIA_TYPE_MUSIC) {
+                getChildMediaItems(preferences, libraryIndex, playlists, it.mediaId) ?: emptyList()
+            } else {
+                listOf(it)
             }
+        }
     }
 
     return items
@@ -160,7 +157,7 @@ fun Track.getMediaItem(unshuffledIndex: Int?): MediaItem {
                     .setTrackNumber(trackNumber)
                     .setDiscNumber(discNumber)
                     .setExtras(bundleOf(URI_KEY to uri.toString(), FILE_PATH_KEY to path))
-                    .build()
+                    .build(),
             )
             .build()
 
@@ -194,7 +191,7 @@ fun getChildMediaItems(
                             .setIsBrowsable(true)
                             .setIsPlayable(false)
                             .setTitle(Strings[it.type.stringId])
-                            .build()
+                            .build(),
                     )
                     .build()
             }
@@ -232,7 +229,7 @@ fun getChildMediaItems(
                                             .setIsPlayable(true)
                                             .setTitle(it.name)
                                             .setSubtitle(it.displayAlbumArtist)
-                                            .build()
+                                            .build(),
                                     )
                                     .build()
                             }
@@ -263,7 +260,7 @@ fun getChildMediaItems(
                                             .setIsBrowsable(true)
                                             .setIsPlayable(true)
                                             .setTitle(it.name)
-                                            .build()
+                                            .build(),
                                     )
                                     .build()
                             }
@@ -294,7 +291,7 @@ fun getChildMediaItems(
                                             .setIsBrowsable(true)
                                             .setIsPlayable(true)
                                             .setTitle(it.name)
-                                            .build()
+                                            .build(),
                                     )
                                     .build()
                             }
@@ -325,7 +322,7 @@ fun getChildMediaItems(
                                             .setIsBrowsable(true)
                                             .setIsPlayable(true)
                                             .setTitle(it.name)
-                                            .build()
+                                            .build(),
                                     )
                                     .build()
                             }
@@ -359,7 +356,7 @@ fun getChildMediaItems(
                                             .setIsBrowsable(true)
                                             .setIsPlayable(true)
                                             .setTitle(value.displayName)
-                                            .build()
+                                            .build(),
                                     )
                                     .build()
                             }
@@ -412,7 +409,7 @@ fun getChildMediaItems(
                                             .setIsBrowsable(true)
                                             .setIsPlayable(true)
                                             .setTitle(it.fileName)
-                                            .build()
+                                            .build(),
                                     )
                                     .build()
                             } else if (it is Track) {
@@ -440,9 +437,9 @@ fun MediaItem.setUnshuffledIndex(unshuffledIndex: Int?): MediaItem {
                 .setExtras(
                     (mediaMetadata.extras?.clone() as Bundle? ?: bundleOf()).apply {
                         putInt(UNSHUFFLED_INDEX_KEY, unshuffledIndex ?: -1)
-                    }
+                    },
                 )
-                .build()
+                .build(),
         )
         .build()
 }

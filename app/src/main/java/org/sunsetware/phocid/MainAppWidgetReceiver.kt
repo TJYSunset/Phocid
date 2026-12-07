@@ -122,7 +122,7 @@ class MainAppWidget : GlanceAppWidget() {
             val isDarkTheme =
                 preferences.widgetDarkTheme.boolean
                     ?: (context.resources.configuration.uiMode.and(
-                        Configuration.UI_MODE_NIGHT_MASK
+                        Configuration.UI_MODE_NIGHT_MASK,
                     ) == Configuration.UI_MODE_NIGHT_YES)
             val colorPreference = isDarkTheme to preferences.widgetAccentBackground
 
@@ -164,8 +164,8 @@ class MainAppWidget : GlanceAppWidget() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     Dp(
                         resources.getDimension(
-                            android.R.dimen.system_app_widget_background_radius
-                        ) / resources.displayMetrics.density
+                            android.R.dimen.system_app_widget_background_radius,
+                        ) / resources.displayMetrics.density,
                     )
                 } else {
                     0.dp
@@ -187,19 +187,19 @@ class MainAppWidget : GlanceAppWidget() {
                                         colorFilter =
                                             ColorFilter.tint(
                                                 @SuppressLint("RestrictedApi")
-                                                ColorProvider(backgroundColor.copy(alpha = 0.6f))
+                                                ColorProvider(backgroundColor.copy(alpha = 0.6f)),
                                             ),
                                     )
                                 } else {
                                     it.background(
                                         @SuppressLint("RestrictedApi")
-                                        ColorProvider(backgroundColor)
+                                        ColorProvider(backgroundColor),
                                     )
                                 }
                             }
                             .clickable(
-                                actionStartActivity(Intent(context, MainActivity::class.java))
-                            )
+                                actionStartActivity(Intent(context, MainActivity::class.java)),
+                            ),
                 ) {
                     when (preferences.widgetLayout) {
                         WidgetLayout.SMALL -> {
@@ -215,7 +215,8 @@ class MainAppWidget : GlanceAppWidget() {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier =
-                                    GlanceModifier.padding(start = 24.dp, end = 12.dp).fillMaxSize(),
+                                    GlanceModifier.padding(start = 24.dp, end = 12.dp)
+                                        .fillMaxSize(),
                             ) {
                                 Box(modifier = GlanceModifier.defaultWeight()) {
                                     TrackInfo(track, contentColor, contentColorVariant)
@@ -286,7 +287,8 @@ class MainAppWidget : GlanceAppWidget() {
                                         contentColor,
                                         spread = true,
                                         modifier =
-                                            GlanceModifier.fillMaxWidth().padding(bottom = (-14).dp),
+                                            GlanceModifier.fillMaxWidth()
+                                                .padding(bottom = (-14).dp),
                                     )
                                 }
                             }
@@ -317,7 +319,8 @@ class MainAppWidget : GlanceAppWidget() {
                                         contentColor,
                                         spread = true,
                                         modifier =
-                                            GlanceModifier.fillMaxWidth().padding(bottom = (-14).dp),
+                                            GlanceModifier.fillMaxWidth()
+                                                .padding(bottom = (-14).dp),
                                     )
                                 }
                             }
@@ -354,7 +357,7 @@ class MainAppWidget : GlanceAppWidget() {
                         .toGlanceStyle()
                         .copy(
                             color =
-                                @SuppressLint("RestrictedApi") ColorProvider(contentColorVariant)
+                                @SuppressLint("RestrictedApi") ColorProvider(contentColorVariant),
                         ),
                 maxLines = 1,
             )
@@ -433,7 +436,7 @@ class MainAppWidget : GlanceAppWidget() {
                     .size(48.dp)
                     .cornerRadius(24.dp)
                     .padding(12.dp)
-                    .then(onClick)
+                    .then(onClick),
         ) {
             // For whatever reason, `Image` refuses to work
             Box(
@@ -441,9 +444,11 @@ class MainAppWidget : GlanceAppWidget() {
                     GlanceModifier.background(
                             ImageProvider(resId),
                             colorFilter =
-                                ColorFilter.tint(@SuppressLint("RestrictedApi") ColorProvider(tint)),
+                                ColorFilter.tint(
+                                    @SuppressLint("RestrictedApi") ColorProvider(tint),
+                                ),
                         )
-                        .size(24.dp)
+                        .size(24.dp),
             ) {}
         }
     }
@@ -473,8 +478,8 @@ class MainAppWidget : GlanceAppWidget() {
                             @SuppressLint("RestrictedApi")
                             ColorProvider(
                                 if (darkTheme) lerp(color, Color.Black, 0.4f)
-                                else lerp(color, Color.White, 0.9f)
-                            )
+                                else lerp(color, Color.White, 0.9f),
+                            ),
                         ),
                     modifier = modifier,
                 )

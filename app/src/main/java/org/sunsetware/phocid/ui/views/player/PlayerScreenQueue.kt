@@ -216,7 +216,9 @@ class PlayerScreenQueueDefaultBase(
                                             AnimatedContent(
                                                 targetState =
                                                     (index - currentTrackIndex).toLocalizedString(),
-                                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                                transitionSpec = {
+                                                    fadeIn() togetherWith fadeOut()
+                                                },
                                             ) {
                                                 Text(
                                                     text = it,
@@ -236,7 +238,7 @@ class PlayerScreenQueueDefaultBase(
                                         modifier =
                                             Modifier.clickable { onSeekTo(index) }
                                                 .background(
-                                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                                    MaterialTheme.colorScheme.surfaceContainerLow,
                                                 ),
                                         dragIndicator = dragIndicatorVisibility,
                                     )
@@ -249,7 +251,8 @@ class PlayerScreenQueueDefaultBase(
                                                     onDragStarted = {
                                                         ViewCompat.performHapticFeedback(
                                                             view,
-                                                            HapticFeedbackConstantsCompat.DRAG_START,
+                                                            HapticFeedbackConstantsCompat
+                                                                .DRAG_START,
                                                         )
                                                         reorderInfo = null
                                                         reorderingQueue = playQueue
@@ -264,7 +267,7 @@ class PlayerScreenQueueDefaultBase(
                                                             onMoveTrack(from, to)
                                                         }
                                                     },
-                                                )
+                                                ),
                                     )
                                 }
                             }

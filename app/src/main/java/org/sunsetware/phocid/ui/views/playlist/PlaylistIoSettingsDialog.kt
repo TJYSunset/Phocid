@@ -125,7 +125,7 @@ sealed class PlaylistIoSettingsDialogBase(
                     onValueChange = { relativeBaseBuffer = it },
                     label = {
                         Text(
-                            Strings[R.string.preferences_playlist_io_settings_export_relative_base]
+                            Strings[R.string.preferences_playlist_io_settings_export_relative_base],
                         )
                     },
                     supportingText = {
@@ -135,9 +135,9 @@ sealed class PlaylistIoSettingsDialogBase(
                                         .preferences_playlist_io_settings_export_relative_base_hint]
                                 .icuFormat(
                                     Environment.getExternalStoragePublicDirectory(
-                                        Environment.DIRECTORY_MUSIC
-                                    )
-                                )
+                                        Environment.DIRECTORY_MUSIC,
+                                    ),
+                                ),
                         )
                     },
                     singleLine = true,

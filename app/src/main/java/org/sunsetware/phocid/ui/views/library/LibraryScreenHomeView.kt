@@ -178,22 +178,21 @@ class LibraryScreenHomeViewState(
     private val _activeMultiSelectState =
         MutableStateFlow(null as MultiSelectState<LibraryScreenHomeViewItem>?)
     val activeMultiSelectState = _activeMultiSelectState.asStateFlow()
-    private val activeMultiSelectStateJobs =
-        tabStates.map { (tabType, tabState) ->
-            coroutineScope.launch {
-                tabState.multiSelectState.items
-                    .onEach { items ->
-                        if (items.selection.isNotEmpty()) {
-                            tabStates
-                                .filterKeys { it != tabType }
-                                .values
-                                .forEach { it.multiSelectState.clearSelection() }
-                            _activeMultiSelectState.update { tabState.multiSelectState }
-                        }
+    private val activeMultiSelectStateJobs = tabStates.map { (tabType, tabState) ->
+        coroutineScope.launch {
+            tabState.multiSelectState.items
+                .onEach { items ->
+                    if (items.selection.isNotEmpty()) {
+                        tabStates
+                            .filterKeys { it != tabType }
+                            .values
+                            .forEach { it.multiSelectState.clearSelection() }
+                        _activeMultiSelectState.update { tabState.multiSelectState }
                     }
-                    .collect()
-            }
+                }
+                .collect()
         }
+    }
 
     override fun close() {
         activeMultiSelectStateJobs.forEach { it.cancel() }
@@ -405,7 +404,7 @@ class LibraryScreenHomeViewState(
         val (folders, tracks) =
             if (searchQuery.isNotEmpty()) {
                 libraryIndex.folders[libraryIndex.defaultRootFolder]!!.childItemsRecursive(
-                    libraryIndex.folders
+                    libraryIndex.folders,
                 )
             } else {
                 (rootFolder.childFolders.map { libraryIndex.folders[it]!! } to
@@ -422,74 +421,72 @@ class LibraryScreenHomeViewState(
                 .search(searchQuery, preferences.searchCollator)
                 .sorted(preferences.sortCollator, tab.sortingKeys, tab.sortAscending)
                 .hint(preferences.sortCollator, tab.sortingKeys)
-        val folderItems =
-            filteredChildFolders.map { (folder, hint) ->
-                folder to
-                    LibraryScreenHomeViewItem(
-                        key = folder.path,
-                        title = folder.fileName,
-                        subtitle = folder.displayStatistics,
-                        scrollHint = hint,
-                        artwork = Artwork.Icon(Icons.Outlined.Folder, folder.path.hashColor()),
-                        tracks = { folder.childTracksRecursive(libraryIndex.folders) },
-                        menuItems = {
-                            collectionMenuItems(
-                                { folder.childTracksRecursive(libraryIndex.folders) },
-                                it.playerManager,
-                                it.uiManager,
-                            )
-                        },
-                        multiSelectMenuItems = { others, viewModel, continuation ->
-                            collectionMenuItems(
-                                {
-                                    folder.childTracksRecursive(libraryIndex.folders) +
-                                        others.flatMap { it.tracks() }
-                                },
-                                viewModel.playerManager,
-                                viewModel.uiManager,
-                                continuation,
-                            )
-                        },
-                    ) { viewModel, _ ->
-                        viewModel.uiManager.openFolderCollectionView(folder.path)
-                    }
-            }
-        val trackItems =
-            filteredSortedChildTracks.mapIndexed { index, (track, hint) ->
-                track to
-                    LibraryScreenHomeViewItem(
-                        key = track.id,
-                        title = track.fileName,
-                        subtitle = track.duration.format(),
-                        scrollHint = hint,
-                        artwork = Artwork.Track(track),
-                        tracks = { listOf(track) },
-                        menuItems = {
-                            trackMenuItemsLibrary(
-                                track,
-                                { filteredSortedChildTracks.map { it.first } to index },
-                                it.playerManager,
-                                it.uiManager,
-                            )
-                        },
-                        multiSelectMenuItems = { others, viewModel, continuation ->
-                            collectionMenuItems(
-                                { listOf(track) + others.flatMap { it.tracks() } },
-                                viewModel.playerManager,
-                                viewModel.uiManager,
-                                continuation,
-                            )
-                        },
-                    ) { viewModel, onOpenMenu ->
-                        viewModel.preferences.value.libraryTrackClickAction.invokeOrOpenMenu(
-                            filteredSortedChildTracks.map { it.first },
-                            index,
+        val folderItems = filteredChildFolders.map { (folder, hint) ->
+            folder to
+                LibraryScreenHomeViewItem(
+                    key = folder.path,
+                    title = folder.fileName,
+                    subtitle = folder.displayStatistics,
+                    scrollHint = hint,
+                    artwork = Artwork.Icon(Icons.Outlined.Folder, folder.path.hashColor()),
+                    tracks = { folder.childTracksRecursive(libraryIndex.folders) },
+                    menuItems = {
+                        collectionMenuItems(
+                            { folder.childTracksRecursive(libraryIndex.folders) },
+                            it.playerManager,
+                            it.uiManager,
+                        )
+                    },
+                    multiSelectMenuItems = { others, viewModel, continuation ->
+                        collectionMenuItems(
+                            {
+                                folder.childTracksRecursive(libraryIndex.folders) +
+                                    others.flatMap { it.tracks() }
+                            },
                             viewModel.playerManager,
                             viewModel.uiManager,
-                            onOpenMenu,
+                            continuation,
                         )
-                    }
-            }
+                    },
+                ) { viewModel, _ ->
+                    viewModel.uiManager.openFolderCollectionView(folder.path)
+                }
+        }
+        val trackItems = filteredSortedChildTracks.mapIndexed { index, (track, hint) ->
+            track to
+                LibraryScreenHomeViewItem(
+                    key = track.id,
+                    title = track.fileName,
+                    subtitle = track.duration.format(),
+                    scrollHint = hint,
+                    artwork = Artwork.Track(track),
+                    tracks = { listOf(track) },
+                    menuItems = {
+                        trackMenuItemsLibrary(
+                            track,
+                            { filteredSortedChildTracks.map { it.first } to index },
+                            it.playerManager,
+                            it.uiManager,
+                        )
+                    },
+                    multiSelectMenuItems = { others, viewModel, continuation ->
+                        collectionMenuItems(
+                            { listOf(track) + others.flatMap { it.tracks() } },
+                            viewModel.playerManager,
+                            viewModel.uiManager,
+                            continuation,
+                        )
+                    },
+                ) { viewModel, onOpenMenu ->
+                    viewModel.preferences.value.libraryTrackClickAction.invokeOrOpenMenu(
+                        filteredSortedChildTracks.map { it.first },
+                        index,
+                        viewModel.playerManager,
+                        viewModel.uiManager,
+                        onOpenMenu,
+                    )
+                }
+        }
         return (folderItems + trackItems)
             .sortedBy(preferences.sortCollator, tab.sortingKeys, tab.sortAscending) { it.first }
             .map { it.second }
@@ -623,7 +620,7 @@ private fun ViewTabRow(preferences: Preferences, state: LibraryScreenHomeViewSta
                             CompositionLocalProvider(
                                 LocalContentColor provides
                                     if (i == currentTabIndex) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (preferences.tabStyle == TabStylePreference.TEXT_AND_ICON) {
