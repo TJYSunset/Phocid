@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -47,11 +48,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.ceil
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.sunsetware.phocid.TNUM
 import org.sunsetware.phocid.ui.theme.EXIT_DURATION
@@ -315,22 +312,24 @@ inline fun Scrollbar(
             }
         }
     val totalItemsCount by remember(state) { derivedStateOf { state.layoutInfo.totalItemsCount } }
-    val isScrollbarDragging = remember { AtomicBoolean(false) }
+    var isScrollbarDragging by remember { mutableStateOf(false) }
 
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        // Reading state.isScrollInProgress outside of LaunchedEffect will trigger a recomposition
-        while (isActive) {
-            val isScrolling =
+        // Reading state.isScrollInProgress outside of LaunchedEffect will trigger a recomposition.
+        // snapshotFlow only resumes when the observed states change, instead of polling, which
+        // would keep waking the CPU even while the app is in background.
+        snapshotFlow {
                 (thumbRange.first > 0 || thumbRange.second < 1) &&
-                    (state.isScrollInProgress || isScrollbarDragging.get())
-            if (alpha.targetValue != 1f && isScrolling) {
-                coroutineScope.launch { alpha.animateTo(1f, scrollbarEnter) }
-            } else if (alpha.targetValue != 0f && !isScrolling) {
-                coroutineScope.launch { alpha.animateTo(0f, scrollbarExit) }
+                    (state.isScrollInProgress || isScrollbarDragging)
             }
-            delay(17.milliseconds)
-        }
+            .collect { isScrolling ->
+                if (alpha.targetValue != 1f && isScrolling) {
+                    coroutineScope.launch { alpha.animateTo(1f, scrollbarEnter) }
+                } else if (alpha.targetValue != 0f && !isScrolling) {
+                    coroutineScope.launch { alpha.animateTo(0f, scrollbarExit) }
+                }
+            }
     }
 
     ScrollbarThumb(
@@ -341,7 +340,7 @@ inline fun Scrollbar(
         { thumbRange },
         { totalItemsCount },
         { state.requestScrollToItem(it) },
-        { isScrollbarDragging.set(it) },
+        { isScrollbarDragging = it },
         {
             state.layoutInfo.visibleItemsInfo
                 .firstOrNull { it.offset > -it.size / 2 }
@@ -396,22 +395,24 @@ inline fun Scrollbar(
             }
         }
     val totalItemsCount by remember(state) { derivedStateOf { state.layoutInfo.totalItemsCount } }
-    val isScrollbarDragging = remember { AtomicBoolean(false) }
+    var isScrollbarDragging by remember { mutableStateOf(false) }
 
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        // Reading state.isScrollInProgress outside of LaunchedEffect will trigger a recomposition
-        while (isActive) {
-            val isScrolling =
+        // Reading state.isScrollInProgress outside of LaunchedEffect will trigger a recomposition.
+        // snapshotFlow only resumes when the observed states change, instead of polling, which
+        // would keep waking the CPU even while the app is in background.
+        snapshotFlow {
                 (thumbRange.first > 0 || thumbRange.second < 1) &&
-                    (state.isScrollInProgress || isScrollbarDragging.get())
-            if (alpha.targetValue != 1f && isScrolling) {
-                coroutineScope.launch { alpha.animateTo(1f, scrollbarEnter) }
-            } else if (alpha.targetValue != 0f && !isScrolling) {
-                coroutineScope.launch { alpha.animateTo(0f, scrollbarExit) }
+                    (state.isScrollInProgress || isScrollbarDragging)
             }
-            delay(17.milliseconds)
-        }
+            .collect { isScrolling ->
+                if (alpha.targetValue != 1f && isScrolling) {
+                    coroutineScope.launch { alpha.animateTo(1f, scrollbarEnter) }
+                } else if (alpha.targetValue != 0f && !isScrolling) {
+                    coroutineScope.launch { alpha.animateTo(0f, scrollbarExit) }
+                }
+            }
     }
 
     ScrollbarThumb(
@@ -422,7 +423,7 @@ inline fun Scrollbar(
         { thumbRange },
         { totalItemsCount },
         { state.requestScrollToItem(it) },
-        { isScrollbarDragging.set(it) },
+        { isScrollbarDragging = it },
         {
             state.layoutInfo.visibleItemsInfo
                 .firstOrNull { it.offset.y > -it.size.height / 2 }

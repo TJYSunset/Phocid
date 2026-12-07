@@ -89,7 +89,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -99,7 +98,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -145,6 +143,7 @@ import org.sunsetware.phocid.ui.views.collectionMenuItemsWithoutPlay
 import org.sunsetware.phocid.ui.views.playlist.NewPlaylistDialog
 import org.sunsetware.phocid.ui.views.playlist.PlaylistIoScreen
 import org.sunsetware.phocid.ui.views.preferences.PreferencesScreen
+import org.sunsetware.phocid.utils.awaitNextFrame
 import org.sunsetware.phocid.utils.coerceInOrMin
 import org.sunsetware.phocid.utils.combine
 import org.sunsetware.phocid.utils.flatMapLatest
@@ -740,7 +739,6 @@ private fun BottomBar(
     playerScreenDragLock: DragLock,
     isObscured: Boolean,
 ) {
-    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -770,15 +768,14 @@ private fun BottomBar(
     LaunchedEffect(currentTrack, isObscured) {
         if (isObscured) return@LaunchedEffect
 
-        val frameTime = (1f / context.display.refreshRate).toDouble().milliseconds
-
         while (isActive) {
             progress =
                 if (currentTrack == null) 0f
                 else
                     playerManager.currentPosition.toFloat() /
                         currentTrack!!.duration.inWholeMilliseconds
-            delay(frameTime)
+            // Paused while the activity is stopped, unlike a plain delay().
+            awaitNextFrame()
         }
     }
 

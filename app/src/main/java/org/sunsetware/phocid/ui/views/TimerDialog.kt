@@ -24,7 +24,6 @@ import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.sunsetware.phocid.Dialog
 import org.sunsetware.phocid.MainViewModel
@@ -35,6 +34,7 @@ import org.sunsetware.phocid.globals.format
 import org.sunsetware.phocid.ui.components.DialogBase
 import org.sunsetware.phocid.ui.components.SteppedSliderWithNumber
 import org.sunsetware.phocid.ui.components.UtilityCheckBoxListItem
+import org.sunsetware.phocid.utils.awaitNextFrame
 import org.sunsetware.phocid.utils.icuFormat
 
 @Stable
@@ -63,7 +63,7 @@ class TimerDialog : Dialog() {
                         ceil((it - SystemClock.elapsedRealtime()).toFloat() / 1000).toLong()
                     } ?: 0
                 activeTimerFinishLastTrack = state?.second != false
-                delay(42.milliseconds) // 24 fps
+                awaitNextFrame(42.milliseconds) // 24 fps
             }
         }
 

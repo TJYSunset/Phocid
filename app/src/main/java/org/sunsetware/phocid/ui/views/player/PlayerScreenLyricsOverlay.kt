@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.sunsetware.phocid.data.Lyrics
 import org.sunsetware.phocid.data.LyricsDisplayPreference
@@ -38,6 +37,7 @@ import org.sunsetware.phocid.ui.theme.EXIT_DURATION
 import org.sunsetware.phocid.ui.theme.INACTIVE_ALPHA
 import org.sunsetware.phocid.ui.theme.Typography
 import org.sunsetware.phocid.ui.theme.emphasizedExit
+import org.sunsetware.phocid.utils.awaitNextFrame
 
 @Immutable
 sealed class PlayerScreenLyricsOverlay {
@@ -91,7 +91,7 @@ object PlayerScreenLyricsOverlayDefault : PlayerScreenLyricsOverlay() {
                                 currentLine.isNotEmpty() || nextLine.isNotEmpty()
                         }
 
-                    delay(42.milliseconds) // 24 fps
+                    awaitNextFrame(42.milliseconds) // 24 fps
                 }
             } else {
                 currentLineIndex = null

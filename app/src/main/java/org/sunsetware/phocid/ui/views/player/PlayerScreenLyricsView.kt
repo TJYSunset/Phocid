@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.sunsetware.phocid.R
@@ -46,6 +45,7 @@ import org.sunsetware.phocid.globals.Strings
 import org.sunsetware.phocid.ui.theme.EXIT_DURATION
 import org.sunsetware.phocid.ui.theme.INACTIVE_ALPHA
 import org.sunsetware.phocid.ui.theme.Typography
+import org.sunsetware.phocid.utils.awaitNextFrame
 
 @Immutable
 sealed class PlayerScreenLyricsView {
@@ -105,7 +105,7 @@ object PlayerScreenLyricsViewDefault : PlayerScreenLyricsView() {
                                 }
                         }
                     }
-                    delay(42.milliseconds) // 24 fps
+                    awaitNextFrame(42.milliseconds) // 24 fps
                 }
             }
         }

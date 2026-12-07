@@ -69,7 +69,6 @@ import com.ibm.icu.text.Collator
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -89,6 +88,7 @@ import org.sunsetware.phocid.ui.components.SingleLineText
 import org.sunsetware.phocid.ui.components.UtilityCheckBoxListItem
 import org.sunsetware.phocid.ui.theme.Typography
 import org.sunsetware.phocid.utils.SafFile
+import org.sunsetware.phocid.utils.awaitNextFrame
 import org.sunsetware.phocid.utils.icuFormat
 import org.sunsetware.phocid.utils.listSafFiles
 import org.sunsetware.phocid.utils.trimAndNormalize
@@ -147,7 +147,7 @@ private constructor(tabType: PlaylistIoScreenTabType, initialExportSelection: Se
                             }
                             ?.values
                             ?.toList() ?: emptyList()
-                    delay(1.seconds)
+                    awaitNextFrame(1.seconds)
                 }
             }
         }
@@ -571,7 +571,7 @@ private constructor(tabType: PlaylistIoScreenTabType, initialExportSelection: Se
                                 it.name.endsWith(".m3u", true) || it.name.endsWith(".m3u8", true)
                             }
                         } ?: emptyMap()
-                    delay(1.seconds)
+                    awaitNextFrame(1.seconds)
                 }
             }
         }
