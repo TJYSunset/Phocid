@@ -7,7 +7,9 @@ commonsIo = "2.22.0"
 coreSplashscreenVersion = "1.2.0"
 documentfile = "1.1.0"
 glanceAppwidget = "1.2.0"
-icu4j = "79.1"
+# ICU4J 79 is incompatible with Android 11/12
+#noinspection NewerVersionAvailable
+icu4j = "78.3"
 junit = "4.13.2"
 kotlin = "2.5.0"
 coreKtx = "1.19.1"
