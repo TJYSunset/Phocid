@@ -2,6 +2,7 @@ package org.sunsetware.phocid
 
 import android.app.Application
 import android.os.Build
+import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import androidx.glance.appwidget.updateAll
@@ -107,39 +108,45 @@ class MainApplication : Application() {
     }
 
     private fun onUncaughtException(@Suppress("unused") thread: Thread, ex: Throwable) {
-        Log.e("Phocid", "Uncaught exception", ex)
-        val file = File(getExternalFilesDir(null), "crash.txt")
+        try {
+            Log.e("Phocid", "Uncaught exception", ex)
+            val file = File(getExternalFilesDir(null), "crash.txt")
 
-        file.bufferedWriter().use { writer ->
-            writer.write(BuildConfig.VERSION_NAME)
-            writer.write("\n\n")
-            writer.write("API level ${Build.VERSION.SDK_INT}")
-            writer.write("\n\n")
-            writer.write(ex.stackTraceToString())
-            writer.write("\n\n")
-
-            try {
-                Runtime.getRuntime().exec("logcat -d").inputStream.bufferedReader().use { reader ->
-                    while (true) {
-                        val line = reader.readLine()
-                        if (line == null) break
-                        writer.write(line)
-                        writer.write("\n")
-                    }
-                }
-            } catch (ex: Exception) {
-                writer.write("An exception occurred reading logcat:\n")
+            file.bufferedWriter().use { writer ->
+                writer.write(BuildConfig.VERSION_NAME)
+                writer.write("\n\n")
+                writer.write("API level ${Build.VERSION.SDK_INT}")
+                writer.write("\n\n")
                 writer.write(ex.stackTraceToString())
+                writer.write("\n\n")
+
+                try {
+                    Runtime.getRuntime().exec("logcat -d").inputStream.bufferedReader().use { reader
+                        ->
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            writer.write(line)
+                            writer.write("\n")
+                        }
+                    }
+                } catch (ex: Exception) {
+                    writer.write("An exception occurred reading logcat:\n")
+                    writer.write(ex.stackTraceToString())
+                }
             }
+
+            // Allow sending toasts on non-UI threads
+            if (Looper.myLooper() == null) {
+                Looper.prepare()
+            }
+            Toast.makeText(
+                    this,
+                    Strings[R.string.toast_crash_saved_to].icuFormat(file.path),
+                    Toast.LENGTH_LONG,
+                )
+                .show()
+        } finally {
+            exitProcess(1)
         }
-
-        Toast.makeText(
-                this,
-                Strings[R.string.toast_crash_saved_to].icuFormat(file.path),
-                Toast.LENGTH_LONG,
-            )
-            .show()
-
-        exitProcess(1)
     }
 }
