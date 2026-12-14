@@ -21,8 +21,8 @@ android {
         applicationId = "org.sunsetware.phocid"
         minSdk = 30
         targetSdk = 37
-        versionCode = 20261208
-        versionName = "20261208"
+        versionCode = 20261214
+        versionName = "20261214"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
