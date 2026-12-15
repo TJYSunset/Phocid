@@ -24,6 +24,7 @@ import org.sunsetware.phocid.data.Preferences
 import org.sunsetware.phocid.data.SaveManager
 import org.sunsetware.phocid.data.UnfilteredTrackIndex
 import org.sunsetware.phocid.data.loadCbor
+import org.sunsetware.phocid.data.loadScanCheckpoint
 import org.sunsetware.phocid.globals.GlobalData
 import org.sunsetware.phocid.globals.StringSource
 import org.sunsetware.phocid.globals.Strings
@@ -57,10 +58,20 @@ class MainApplication : Application() {
                         loadCbor<Preferences>(context, PREFERENCES_FILE_NAME, false)?.upgrade()
                             ?: Preferences()
                     )
+                val savedTrackIndex =
+                    loadCbor<UnfilteredTrackIndex>(context, TRACK_INDEX_FILE_NAME, false)?.upgrade()
+                        ?: UnfilteredTrackIndex(null, emptyMap())
+                // Restore tracks from an interrupted scan so the library is usable immediately and
+                // the resumed scan does not have to extract their metadata all over again.
+                val scanCheckpoint = loadScanCheckpoint(context)
+                pendingLibraryScan.set(scanCheckpoint != null)
                 unfilteredTrackIndex =
                     MutableStateFlow(
-                        loadCbor<UnfilteredTrackIndex>(context, TRACK_INDEX_FILE_NAME, false)
-                            ?.upgrade() ?: UnfilteredTrackIndex(null, emptyMap())
+                        if (scanCheckpoint == null) savedTrackIndex
+                        else
+                            savedTrackIndex.copy(
+                                tracks = savedTrackIndex.tracks + scanCheckpoint.tracks
+                            )
                     )
                 playerState =
                     MutableStateFlow(

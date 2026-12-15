@@ -65,6 +65,7 @@ import org.sunsetware.phocid.globals.SystemLocale
 import org.sunsetware.phocid.ui.components.AnimatedForwardBackwardTransition
 import org.sunsetware.phocid.ui.components.DragLock
 import org.sunsetware.phocid.ui.theme.PhocidTheme
+import org.sunsetware.phocid.ui.views.LibraryScanPromptDialog
 import org.sunsetware.phocid.ui.views.PermissionRequestDialog
 import org.sunsetware.phocid.ui.views.library.LibraryScreen
 import org.sunsetware.phocid.ui.views.library.LibraryScreenTabType
@@ -175,11 +176,42 @@ class MainActivity : ComponentActivity(), IntentLauncher {
                         WeakReference(coroutineScope)
                 }
 
-                LaunchedEffect(lifecycleState) {
-                    if (lifecycleState == Lifecycle.State.RESUMED) {
-                        val scanJob = viewModel.scanLibrary(false)
-                        viewModel.viewModelScope.launch {
-                            launchIntent.getAndSet(null)?.let {
+                var scanPromptPending by remember { mutableStateOf(false) }
+
+                LaunchedEffect(lifecycleState, permissionGranted) {
+                    if (
+                        lifecycleState == Lifecycle.State.RESUMED &&
+                            permissionGranted &&
+                            viewModel.initialized.value
+                    ) {
+                        val hasPendingScan = viewModel.shouldScanLibraryAutomatically()
+                        val intent = launchIntent.getAndSet(null)
+                        val actionableIntent =
+                            intent?.let {
+                                (it.action == ACTION_VIEW && it.data != null) ||
+                                    it.action == SHORTCUT_CONTINUE ||
+                                    it.action == SHORTCUT_SHUFFLE ||
+                                    it.action == SHORTCUT_PLAYLIST
+                            } == true
+                        val scanJob =
+                            when {
+                                hasPendingScan -> {
+                                    scanPromptPending = false
+                                    viewModel.scanLibrary(false)
+                                }
+                                actionableIntent -> viewModel.scanLibrary(false)
+                                else -> null
+                            }
+                        if (
+                            !hasPendingScan &&
+                                !actionableIntent &&
+                                !viewModel.hasLibraryBeenScanned() &&
+                                !preferences.libraryScanPromptShown
+                        ) {
+                            scanPromptPending = true
+                        }
+                        if (intent != null) {
+                            viewModel.viewModelScope.launch {
                                 handleIntent(
                                     viewModel.uiManager,
                                     viewModel.playerManager,
@@ -187,10 +219,19 @@ class MainActivity : ComponentActivity(), IntentLauncher {
                                     { viewModel.playlistManager.playlists.value },
                                     viewModel.preferences.value,
                                     scanJob,
-                                    it,
+                                    intent,
                                 )
                             }
                         }
+                    }
+                }
+
+                // Wait until the permission dialog (if any) is gone before showing the scan
+                // prompt, so the two dialogs do not immediately replace each other.
+                LaunchedEffect(scanPromptPending, dialog) {
+                    if (scanPromptPending && dialog == null) {
+                        scanPromptPending = false
+                        uiManager.openDialog(LibraryScanPromptDialog())
                     }
                 }
 
@@ -199,7 +240,7 @@ class MainActivity : ComponentActivity(), IntentLauncher {
                         uiManager.openDialog(
                             PermissionRequestDialog(
                                 permissions = permissions,
-                                onPermissionGranted = { viewModel.scanLibrary(false) },
+                                onPermissionGranted = {},
                             )
                         )
                     }
@@ -350,13 +391,13 @@ class MainActivity : ComponentActivity(), IntentLauncher {
         libraryIndex: () -> LibraryIndex,
         playlists: () -> Map<UUID, RealizedPlaylist>,
         preferences: Preferences,
-        scanJob: Job,
+        scanJob: Job?,
         intent: Intent,
     ) {
         when (intent.action) {
             SHORTCUT_CONTINUE -> playerManager.play()
             SHORTCUT_SHUFFLE -> {
-                scanJob.join()
+                scanJob?.join()
 
                 val tracksTab = preferences.tabSettings[LibraryScreenTabType.TRACKS]!!
                 playerManager.enableShuffle()
@@ -374,7 +415,7 @@ class MainActivity : ComponentActivity(), IntentLauncher {
                 )
             }
             SHORTCUT_PLAYLIST -> {
-                scanJob.join()
+                scanJob?.join()
 
                 val playlist =
                     playlists()[
@@ -423,7 +464,7 @@ class MainActivity : ComponentActivity(), IntentLauncher {
                             }
                         if (track == null) {
                             // Retry after the scan completes
-                            scanJob.join()
+                            scanJob?.join()
                             track =
                                 libraryIndex().tracks.values.firstOrNull {
                                     it.fileName.equals(fileName, true) && it.size == size

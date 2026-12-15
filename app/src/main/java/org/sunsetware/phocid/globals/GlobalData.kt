@@ -20,6 +20,9 @@ import org.sunsetware.phocid.data.UnfilteredTrackIndex
 object GlobalData {
     val initialized = AtomicBoolean(false)
 
+    /** Whether an interrupted library scan is waiting to be resumed. */
+    val pendingLibraryScan = AtomicBoolean(false)
+
     @Volatile lateinit var preferences: MutableStateFlow<Preferences>
     @Volatile lateinit var unfilteredTrackIndex: MutableStateFlow<UnfilteredTrackIndex>
     @Volatile lateinit var playerState: MutableStateFlow<PlayerState>

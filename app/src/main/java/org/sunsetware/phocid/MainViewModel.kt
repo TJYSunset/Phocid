@@ -22,6 +22,10 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import org.sunsetware.phocid.data.Lyrics
 import org.sunsetware.phocid.data.PlayerManager
 import org.sunsetware.phocid.data.Preferences
+import org.sunsetware.phocid.data.UnfilteredTrackIndex
+import org.sunsetware.phocid.data.deleteScanCheckpoint
+import org.sunsetware.phocid.data.loadScanCheckpoint
+import org.sunsetware.phocid.data.saveCbor
 import org.sunsetware.phocid.data.scanTracks
 import org.sunsetware.phocid.globals.GlobalData
 import org.sunsetware.phocid.ui.components.ArtworkCache
@@ -90,6 +94,19 @@ class MainViewModel(private val application: Application) : AndroidViewModel(app
         super.onCleared()
     }
 
+    /** Whether an interrupted scan is waiting to be resumed without user input. */
+    fun shouldScanLibraryAutomatically(): Boolean {
+        return GlobalData.pendingLibraryScan.get()
+    }
+
+    /** Whether the library has been indexed before, including installations without the flag. */
+    fun hasLibraryBeenScanned(): Boolean {
+        val trackIndex = unfilteredTrackIndex.value
+        return preferences.value.libraryScanCompleted ||
+            trackIndex.version != null ||
+            trackIndex.tracks.isNotEmpty()
+    }
+
     @OptIn(ExperimentalSerializationApi::class)
     fun scanLibrary(force: Boolean): Job {
         return viewModelScope.launch {
@@ -100,13 +117,44 @@ class MainViewModel(private val application: Application) : AndroidViewModel(app
                         _libraryScanProgress.update { null }
                         _libraryScanState.update { force }
 
-                        if (force || preferences.value.alwaysRescanMediaStore) {
+                        val context = application.applicationContext
+                        val checkpoint = if (force) null else loadScanCheckpoint(context)
+                        val resumeTracks = if (checkpoint != null) checkpoint.tracks else emptyMap()
+                        val scanForce: Boolean
+                        val oldIndex: UnfilteredTrackIndex?
+                        when {
+                            force -> {
+                                scanForce = true
+                                oldIndex = null
+                            }
+                            checkpoint == null -> {
+                                scanForce = false
+                                oldIndex = unfilteredTrackIndex.value
+                            }
+                            checkpoint.forced -> {
+                                // A forced scan must re-extract everything, so it cannot reuse the
+                                // old index for tracks that had not been scanned yet.
+                                scanForce = true
+                                oldIndex = UnfilteredTrackIndex(null, checkpoint.tracks)
+                            }
+                            else -> {
+                                scanForce = false
+                                oldIndex =
+                                    unfilteredTrackIndex.value.copy(
+                                        tracks =
+                                            unfilteredTrackIndex.value.tracks + checkpoint.tracks
+                                    )
+                            }
+                        }
+                        GlobalData.pendingLibraryScan.set(true)
+
+                        if (scanForce || preferences.value.alwaysRescanMediaStore) {
                             val mediaScannerSignal = AtomicBoolean(false)
                             // Try to obtain all external storage paths through hack.
                             // Result from getExternalStorageDirectory() is still kept in case the
                             // hack no longer works.
                             val storages =
-                                application.applicationContext
+                                context
                                     .getExternalFilesDirs(null)
                                     .mapNotNull {
                                         it?.parentFile?.parentFile?.parentFile?.parentFile?.path
@@ -115,7 +163,7 @@ class MainViewModel(private val application: Application) : AndroidViewModel(app
                                     .distinct()
                                     .toTypedArray()
                             MediaScannerConnection.scanFile(
-                                application.applicationContext,
+                                context,
                                 storages,
                                 arrayOf("audio/*"),
                             ) { _, _ ->
@@ -128,10 +176,12 @@ class MainViewModel(private val application: Application) : AndroidViewModel(app
 
                         val newTrackIndex =
                             scanTracks(
-                                application.applicationContext,
+                                context,
                                 preferences.value.advancedMetadataExtraction,
                                 preferences.value.disableArtworkColorExtraction,
-                                if (force) null else unfilteredTrackIndex.value,
+                                scanForce,
+                                resumeTracks,
+                                oldIndex,
                                 preferences.value.artistMetadataSeparators,
                                 preferences.value.artistMetadataSeparatorExceptions,
                                 preferences.value.genreMetadataSeparators,
@@ -140,6 +190,15 @@ class MainViewModel(private val application: Application) : AndroidViewModel(app
                                 _libraryScanProgress.update { current to total }
                             }
                         if (newTrackIndex != null) {
+                            // Persist the completed index before dropping the checkpoint, so that
+                            // the results survive a process death in between the two operations.
+                            if (saveCbor(context, TRACK_INDEX_FILE_NAME, false, newTrackIndex)) {
+                                deleteScanCheckpoint(context)
+                                GlobalData.pendingLibraryScan.set(false)
+                                GlobalData.preferences.update {
+                                    it.copy(libraryScanCompleted = true)
+                                }
+                            }
                             GlobalData.unfilteredTrackIndex.update { newTrackIndex }
                             while (
                                 GlobalData.libraryIndex.value.flowVersion <
@@ -151,6 +210,9 @@ class MainViewModel(private val application: Application) : AndroidViewModel(app
                             Log.d("Phocid", "Library scan completed")
                         } else {
                             Log.d("Phocid", "Library scan aborted: permission denied")
+                            if (loadScanCheckpoint(context) == null) {
+                                GlobalData.pendingLibraryScan.set(false)
+                            }
                         }
                         playlistManager.syncPlaylists()
                     } finally {
