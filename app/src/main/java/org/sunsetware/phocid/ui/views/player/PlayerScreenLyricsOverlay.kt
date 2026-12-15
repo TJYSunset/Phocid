@@ -28,6 +28,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -77,21 +80,24 @@ object PlayerScreenLyricsOverlayDefault : PlayerScreenLyricsOverlay() {
         var visibility by remember { mutableStateOf(false) }
         val alpha = animateFloatAsState(if (visibility) 1f else 0f)
 
-        LaunchedEffect(lyrics, preferences) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        LaunchedEffect(lyrics, preferences, lifecycleOwner) {
             if (lyrics != null && preferences.lyricsDisplay != LyricsDisplayPreference.DISABLED) {
-                while (isActive) {
-                    currentLineIndex = getLineIndex()
-                    currentLine = getLine(currentLineIndex)
-                    nextLine = getLine(currentLineIndex?.let { it + 1 })
-                    visibility =
-                        when (preferences.lyricsDisplay) {
-                            LyricsDisplayPreference.DISABLED -> throw Error() // impossible
-                            LyricsDisplayPreference.DEFAULT -> currentLine.isNotEmpty()
-                            LyricsDisplayPreference.TWO_LINES ->
-                                currentLine.isNotEmpty() || nextLine.isNotEmpty()
-                        }
+                lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    while (isActive) {
+                        currentLineIndex = getLineIndex()
+                        currentLine = getLine(currentLineIndex)
+                        nextLine = getLine(currentLineIndex?.let { it + 1 })
+                        visibility =
+                            when (preferences.lyricsDisplay) {
+                                LyricsDisplayPreference.DISABLED -> throw Error() // impossible
+                                LyricsDisplayPreference.DEFAULT -> currentLine.isNotEmpty()
+                                LyricsDisplayPreference.TWO_LINES ->
+                                    currentLine.isNotEmpty() || nextLine.isNotEmpty()
+                            }
 
-                    delay(42.milliseconds) // 24 fps
+                        delay(42.milliseconds) // 24 fps
+                    }
                 }
             } else {
                 currentLineIndex = null

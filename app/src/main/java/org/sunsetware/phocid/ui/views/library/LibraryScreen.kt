@@ -89,14 +89,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
 import kotlin.time.Duration.Companion.milliseconds
@@ -740,7 +742,6 @@ private fun BottomBar(
     playerScreenDragLock: DragLock,
     isObscured: Boolean,
 ) {
-    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -767,18 +768,27 @@ private fun BottomBar(
     val animatedThemeAccent = animateColorAsState(LocalThemeAccent.current)
 
     // Update progress
-    LaunchedEffect(currentTrack, isObscured) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(currentTrack, isObscured, isPlaying, lifecycleOwner) {
         if (isObscured) return@LaunchedEffect
 
-        val frameTime = (1f / context.display.refreshRate).toDouble().milliseconds
-
-        while (isActive) {
+        fun updateProgress() {
             progress =
                 if (currentTrack == null) 0f
                 else
                     playerManager.currentPosition.toFloat() /
                         currentTrack!!.duration.inWholeMilliseconds
-            delay(frameTime)
+        }
+
+        updateProgress()
+
+        // Only poll while the library is visible. Polling at the display refresh rate keeps the
+        // CPU busy even when the app is in the background or the screen is off.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive) {
+                updateProgress()
+                delay(if (isPlaying) 100.milliseconds else 1.seconds)
+            }
         }
     }
 
