@@ -22,6 +22,7 @@ import com.ibm.icu.text.Collator
 import com.ibm.icu.util.CaseInsensitiveString
 import java.io.File
 import java.io.FileInputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -1408,6 +1409,7 @@ suspend fun scanTracks(
     )
     val progressCurrent = AtomicInteger(0)
     val progressTotal = crudeTracks.size
+    val artworkPaletteCache = ConcurrentHashMap<String, ArtworkPalette>()
     coroutineScope {
         val jobs =
             (0..<parallelism).map {
@@ -1428,6 +1430,7 @@ suspend fun scanTracks(
                                     genreSeparators,
                                     genreSeparatorExceptions,
                                     crudeTrack,
+                                    artworkPaletteCache,
                                 )
                         } catch (ex: Exception) {
                             Log.e("Phocid", "Error scanning track ${crudeTrack.path}", ex)
@@ -1461,6 +1464,12 @@ private val yearRegexes =
         Regex("^.*?(?<year>[0-9]+).*?$"),
     )
 
+private data class ArtworkPalette(
+    val hasArtwork: Boolean,
+    val vibrantColor: Color?,
+    val mutedColor: Color?,
+)
+
 /**
  * Issue #84: some systems might report incorrect durations, but Jaudiotagger only has second-level
  * precision and might be unreliable while OpusMetadataIo will take 100x time to read the duration,
@@ -1475,6 +1484,7 @@ private fun scanTrack(
     genreSeparators: List<String>,
     genreSeparatorExceptions: List<String>,
     crudeTrack: Track,
+    artworkPaletteCache: ConcurrentHashMap<String, ArtworkPalette>,
 ): Track {
     val id = crudeTrack.id
     val path = crudeTrack.path
@@ -1646,19 +1656,39 @@ private fun scanTrack(
     albumArtists = splitArtists(null, albumArtists, artistSeparators, artistSeparatorExceptions)
     genres = splitGenres(genres, genreSeparators, genreSeparatorExceptions)
 
-    val palette =
-        if (disableArtworkColorExtraction) null
-        else
-            loadArtwork(context, id, path, false, 64)
-                ?.let { Palette.from(it) }
-                ?.clearTargets()
-                ?.apply {
-                    addTarget(Target.VIBRANT)
-                    addTarget(Target.MUTED)
+    // Artwork and its palette are shared by all tracks in an album folder. Loading and
+    // analysing it once per folder instead of once per track saves a lot of work on a full scan.
+    val artworkKey = File(path).parent ?: path
+    val artworkPalette =
+        artworkPaletteCache[artworkKey]
+            ?: run {
+                val artwork = loadArtwork(context, id, path, false, 64)
+                if (artwork == null) {
+                    // Do not cache a miss: another track in the same folder may have artwork.
+                    ArtworkPalette(hasArtwork = false, vibrantColor = null, mutedColor = null)
+                } else {
+                    val palette =
+                        if (disableArtworkColorExtraction) null
+                        else
+                            Palette.from(artwork)
+                                .clearTargets()
+                                .apply {
+                                    addTarget(Target.VIBRANT)
+                                    addTarget(Target.MUTED)
+                                }
+                                .generate()
+                    val result =
+                        ArtworkPalette(
+                            hasArtwork = true,
+                            vibrantColor =
+                                palette?.getSwatchForTarget(Target.VIBRANT)?.rgb?.let { Color(it) },
+                            mutedColor =
+                                palette?.getSwatchForTarget(Target.MUTED)?.rgb?.let { Color(it) },
+                        )
+                    artworkPaletteCache.putIfAbsent(artworkKey, result)
+                    result
                 }
-                ?.generate()
-    val vibrantColor = palette?.getSwatchForTarget(Target.VIBRANT)?.rgb?.let { Color(it) }
-    val mutedColor = palette?.getSwatchForTarget(Target.MUTED)?.rgb?.let { Color(it) }
+            }
 
     return crudeTrack.copy(
         title = title,
@@ -1677,9 +1707,9 @@ private fun scanTrack(
         bitDepth = bitDepth,
         unsyncedLyrics = unsyncedLyrics,
         comment = comment,
-        hasArtwork = palette != null,
-        vibrantColor = vibrantColor,
-        mutedColor = mutedColor,
+        hasArtwork = artworkPalette.hasArtwork,
+        vibrantColor = artworkPalette.vibrantColor,
+        mutedColor = artworkPalette.mutedColor,
     )
 }
 
