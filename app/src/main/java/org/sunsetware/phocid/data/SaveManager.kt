@@ -7,6 +7,7 @@ import android.util.Log
 import java.io.File
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,7 @@ class SaveManager<T : Any>(
     flow: Flow<T>,
     fileName: String,
     isCache: Boolean,
+    private val saveInterval: Duration = 1.seconds,
 ) : AutoCloseable {
     private val job =
         coroutineScope.launch {
@@ -46,7 +48,7 @@ class SaveManager<T : Any>(
                                 lastSavedVersion = version
                             }
                         }
-                        delay(1.seconds)
+                        delay(saveInterval)
                     }
                     .cancellable()
                     .collect()
@@ -64,8 +66,9 @@ inline fun <reified T : Any> SaveManager(
     flow: Flow<T>,
     fileName: String,
     isCache: Boolean,
+    saveInterval: Duration = 1.seconds,
 ): SaveManager<T> {
-    return SaveManager(typeOf<T>(), context, coroutineScope, flow, fileName, isCache)
+    return SaveManager(typeOf<T>(), context, coroutineScope, flow, fileName, isCache, saveInterval)
 }
 
 fun loadCbor(type: KType, context: Context, fileName: String, isCache: Boolean): Any? {

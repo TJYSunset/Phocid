@@ -6,8 +6,8 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Log
 import android.provider.MediaStore
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.io.File
@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -37,6 +38,9 @@ import org.sunsetware.phocid.NOTIFICATION_PERMISSION
 import org.sunsetware.phocid.R
 import org.sunsetware.phocid.globals.GlobalData
 import org.sunsetware.phocid.utils.icuFormat
+
+private const val ANALYSIS_BATCH_SIZE = 32
+private const val ANALYSIS_PROGRESS_UPDATE_INTERVAL = 4
 
 class AnalysisManager(context: Context, private val coroutineScope: CoroutineScope) :
     AutoCloseable {
@@ -66,7 +70,11 @@ class AnalysisManager(context: Context, private val coroutineScope: CoroutineSco
     fun initialize() {
         collectorJob =
             coroutineScope.launch {
-                GlobalData.unfilteredTrackIndex.onEach { requestAnalyze() }.collect()
+                combine(GlobalData.unfilteredTrackIndex, GlobalData.preferences) { _, preferences ->
+                        preferences.dailyMixEnabled
+                    }
+                    .onEach { enabled -> if (enabled) requestAnalyze() else cancelAnalysis() }
+                    .collect()
             }
         notificationJob =
             coroutineScope.launch { _progress.collect { updateProgressNotification(it) } }
@@ -103,45 +111,73 @@ class AnalysisManager(context: Context, private val coroutineScope: CoroutineSco
 
     /** Explicitly kick off an analysis pass, e.g. right after [scanLibrary] completes. */
     fun requestAnalyze() {
+        if (!GlobalData.preferences.value.dailyMixEnabled) {
+            cancelAnalysis()
+            return
+        }
         coroutineScope.launch { analyze() }
     }
 
+    /** Stop the current analysis pass, e.g. when the Daily mix feature is disabled. */
+    fun cancelAnalysis() {
+        analysisJob?.cancel()
+        analysisJob = null
+        _progress.update { null }
+    }
+
     private suspend fun analyze() {
+        if (!GlobalData.preferences.value.dailyMixEnabled) return
         if (analysisJob?.isActive == true) return
         mutex.withLock {
+            if (!GlobalData.preferences.value.dailyMixEnabled) return
             if (analysisJob?.isActive == true) return
             analysisJob = coroutineScope.launch { analyzeWorker() }
         }
     }
 
     private suspend fun analyzeWorker() {
-        withContext(Dispatchers.Default.limitedParallelism(2)) {
-            while (currentCoroutineContext().isActive) {
-                val trackIndex = GlobalData.unfilteredTrackIndex.value
-                val known = GlobalData.analysisIndex.value.entries
-                val pending =
-                    trackIndex.tracks.values.filter {
-                        val entry = known[it.id]
-                        entry == null ||
-                            entry.version != it.version ||
-                            (entry.features == null && !entry.failed)
+        try {
+            withContext(Dispatchers.Default.limitedParallelism(2)) {
+                while (currentCoroutineContext().isActive) {
+                    if (!GlobalData.preferences.value.dailyMixEnabled) break
+
+                    val trackIndex = GlobalData.unfilteredTrackIndex.value
+                    val known = GlobalData.analysisIndex.value.entries
+                    val pending =
+                        trackIndex.tracks.values.filter {
+                            val entry = known[it.id]
+                            entry == null ||
+                                entry.version != it.version ||
+                                (entry.features == null && !entry.failed)
+                        }
+                    if (pending.isEmpty()) break
+
+                    val processed = AtomicInteger(0)
+                    _progress.update { 0 to pending.size }
+                    val mimeByTrack = queryTrackInfo()
+                    val cacheDir = File(context.cacheDir, "analysis").apply { mkdirs() }
+                    val pendingResults = HashMap<Long, AnalysisEntry>()
+
+                    fun flushResults() {
+                        if (pendingResults.isEmpty()) return
+                        val entries = HashMap(pendingResults)
+                        GlobalData.analysisIndex.update { index ->
+                            index.copy(entries = index.entries + entries)
+                        }
+                        pendingResults.clear()
                     }
-                if (pending.isEmpty()) break
-                val processed = AtomicInteger(0)
-                _progress.update { 0 to pending.size }
-                val mimeByTrack = queryTrackInfo()
-                val cacheDir = File(context.cacheDir, "analysis").apply { mkdirs() }
-                coroutineScope {
-                    val channel = Channel<Track>(Channel.UNLIMITED)
-                    val producer = launch {
-                        pending.forEach { channel.send(it) }
-                        channel.close()
-                    }
-                    val workers =
-                        (0 until 1).map {
-                            launch {
+
+                    try {
+                        coroutineScope {
+                            val channel = Channel<Track>(Channel.UNLIMITED)
+                            val producer = launch {
+                                pending.forEach { channel.send(it) }
+                                channel.close()
+                            }
+                            val worker = launch {
                                 for (track in channel) {
                                     if (!isActive) break
+                                    if (!GlobalData.preferences.value.dailyMixEnabled) break
                                     yield()
                                     val trackInfo = mimeByTrack[track.id] ?: Triple("", "", "")
                                     val start = System.nanoTime()
@@ -161,7 +197,8 @@ class AnalysisManager(context: Context, private val coroutineScope: CoroutineSco
                                                 } catch (ex: Exception) {
                                                     return@withContext (null to ex.message)
                                                 }
-                                                if (resolved == null) return@withContext (null to "no file")
+                                                if (resolved == null)
+                                                    return@withContext (null to "no file")
                                                 try {
                                                     val isOpus = sniffOpus(resolved.file)
                                                     val features =
@@ -180,66 +217,73 @@ class AnalysisManager(context: Context, private val coroutineScope: CoroutineSco
                                     val features = result
                                     val decodeMs = (System.nanoTime() - start) / 1_000_000
                                     val failed = features == null
-                                    GlobalData.analysisIndex.update { index ->
-                                        index.copy(
-                                            entries =
-                                                index.entries +
-                                                    (track.id to
-                                                        AnalysisEntry(
-                                                            track.id,
-                                                            track.version,
-                                                            features,
-                                                            failed = failed,
-                                                        ))
+                                    pendingResults[track.id] =
+                                        AnalysisEntry(
+                                            track.id,
+                                            track.version,
+                                            features,
+                                            failed = failed,
                                         )
+                                    if (pendingResults.size >= ANALYSIS_BATCH_SIZE) {
+                                        flushResults()
                                     }
                                     val totalMs = (System.nanoTime() - start) / 1_000_000
                                     Log.d(
                                         "Phocid",
                                         "track ${track.id} total=${totalMs} copy=${decodeMs} result=${features?.size ?: "null"}${if (failed) " err=${error ?: "null"}" else ""}",
                                     )
-                                    _progress.update {
-                                        processed.incrementAndGet() to (it?.second ?: pending.size)
+                                    val count = processed.incrementAndGet()
+                                    if (
+                                        count % ANALYSIS_PROGRESS_UPDATE_INTERVAL == 0 ||
+                                            count == pending.size
+                                    ) {
+                                        _progress.update { count to (it?.second ?: pending.size) }
                                     }
                                 }
                             }
+                            worker.join()
+                            producer.join()
                         }
-                    workers.forEach { it.join() }
-                    producer.join()
+                    } finally {
+                        flushResults()
+                    }
                 }
             }
+        } finally {
+            _progress.update { null }
         }
-        _progress.update { null }
     }
 
     private fun queryTrackInfo(): Map<Long, Triple<String, String, String>> {
         val map = mutableMapOf<Long, Triple<String, String, String>>()
         try {
-            context.contentResolver.query(
-                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                arrayOf(
-                    MediaStore.Audio.Media._ID,
-                    MediaStore.Audio.Media.MIME_TYPE,
-                    MediaStore.Audio.Media.DISPLAY_NAME,
-                    MediaStore.Audio.Media.DATA,
-                ),
-                null,
-                null,
-                null
-            )?.use { c ->
-                val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                val mimeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
-                val nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
-                val dataCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
-                while (c.moveToNext()) {
-                    map[c.getLong(idCol)] =
-                        Triple(
-                            c.getString(mimeCol).orEmpty(),
-                            c.getString(nameCol).orEmpty(),
-                            c.getString(dataCol).orEmpty(),
-                        )
+            context.contentResolver
+                .query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    arrayOf(
+                        MediaStore.Audio.Media._ID,
+                        MediaStore.Audio.Media.MIME_TYPE,
+                        MediaStore.Audio.Media.DISPLAY_NAME,
+                        MediaStore.Audio.Media.DATA,
+                    ),
+                    null,
+                    null,
+                    null,
+                )
+                ?.use { c ->
+                    val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val mimeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+                    val nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                    val dataCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+                    while (c.moveToNext()) {
+                        map[c.getLong(idCol)] =
+                            Triple(
+                                c.getString(mimeCol).orEmpty(),
+                                c.getString(nameCol).orEmpty(),
+                                c.getString(dataCol).orEmpty(),
+                            )
+                    }
                 }
-            }
         } catch (ex: Exception) {
             Log.w("Phocid", "track info query failed", ex)
         }
@@ -253,7 +297,7 @@ class AnalysisManager(context: Context, private val coroutineScope: CoroutineSco
         mime: String,
         displayName: String,
         dataPath: String,
-        cacheDir: File
+        cacheDir: File,
     ): Resolved? {
         if (dataPath.isNotBlank()) {
             val direct = File(dataPath)
@@ -262,7 +306,9 @@ class AnalysisManager(context: Context, private val coroutineScope: CoroutineSco
             }
         }
         val nameExt =
-            displayName.substringAfterLast('.', "").lowercase().take(6).filter { it.isLetterOrDigit() }
+            displayName.substringAfterLast('.', "").lowercase().take(6).filter {
+                it.isLetterOrDigit()
+            }
         val ext =
             nameExt.ifEmpty {
                 when {
@@ -276,7 +322,8 @@ class AnalysisManager(context: Context, private val coroutineScope: CoroutineSco
             }
         val out = File(cacheDir, "$trackId.$ext")
         try {
-            val src = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, trackId)
+            val src =
+                ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, trackId)
             context.contentResolver.openInputStream(src)?.use { inp ->
                 out.outputStream().use { outp -> inp.copyTo(outp) }
             } ?: return null

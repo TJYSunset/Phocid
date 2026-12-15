@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.glance.appwidget.updateAll
 import java.io.File
 import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -108,7 +109,14 @@ class MainApplication : Application() {
                 saveManagers +=
                     SaveManager(context, ioScope, playerState, PLAYER_STATE_FILE_NAME, false)
                 saveManagers +=
-                    SaveManager(context, ioScope, analysisIndex, ANALYSIS_INDEX_FILE_NAME, false)
+                    SaveManager(
+                        context,
+                        ioScope,
+                        analysisIndex,
+                        ANALYSIS_INDEX_FILE_NAME,
+                        false,
+                        saveInterval = 30.seconds,
+                    )
 
                 defaultScope.launch {
                     playerState.onEach { MainAppWidget().updateAll(context) }.collect()
