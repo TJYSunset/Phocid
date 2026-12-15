@@ -32,6 +32,10 @@
     <string name="duration_negative_hours_minutes_seconds">-{0, number, ::00}:{1, number, ::00}:{2, number, ::00}</string>
     <string name="duration_negative_minutes_seconds">-{0, number, ::00}:{1, number, ::00}</string>
     <string name="library_rescan">Rescan library</string>
+    <string name="library_scan_prompt_body">Your music needs to be indexed before you can browse and play it. You can scan now, or start a scan later in Settings › Indexing.</string>
+    <string name="library_scan_prompt_later">Later</string>
+    <string name="library_scan_prompt_scan_now">Scan now</string>
+    <string name="library_scan_prompt_title">Scan your library?</string>
     <string name="library_view_root_folder">View root folder of all tracks</string>
     <string name="list_empty">Empty</string>
     <string name="list_move_down">Move down</string>
@@ -222,6 +226,8 @@
     <string name="preferences_indexing_help_whitelist_title">Allowlist</string>
     <string name="preferences_indexing_invalid_regex">Not a valid regular expression</string>
     <string name="preferences_indexing_rescan_footnote">Perform a manual rescan for changes to take effect</string>
+    <string name="preferences_indexing_scan_library">Scan library now</string>
+    <string name="preferences_indexing_scan_library_subtitle">Scan for new and changed tracks</string>
     <string name="preferences_indexing_select_folder">Select folder</string>
     <string name="preferences_indexing_whitelist">Allowlist</string>
     <string name="preferences_indexing_whitelist_subtitle">{0, plural, one {# rule} other {# rules}}</string>

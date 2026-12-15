@@ -86,6 +86,10 @@ data class Preferences(
     val advancedMetadataExtraction: Boolean = false,
     val disableArtworkColorExtraction: Boolean = false,
     val alwaysRescanMediaStore: Boolean = false,
+    /** Whether the user has already answered the first-run "scan library now" prompt. */
+    val libraryScanPromptShown: Boolean = false,
+    /** Whether a scan has completed at least once since the app was installed. */
+    val libraryScanCompleted: Boolean = false,
     val scanProgressTimeoutSeconds: Int = 1,
     val artistMetadataSeparators: List<String> = listOf("&", ";", ",", "+", "/", " feat.", " ft."),
     val artistMetadataSeparatorExceptions: List<String> = emptyList(),

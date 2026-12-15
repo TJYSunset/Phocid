@@ -263,6 +263,7 @@ private class PreferencesSubscreen(private val page: Page) : TopLevelScreen() {
                 viewModel.playerManager,
                 preferences,
                 viewModel::updatePreferences,
+                { force -> viewModel.scanLibrary(force) },
                 filteredTrackCount,
                 logcatDumpPath,
                 imagesPermissionState,
@@ -856,6 +857,12 @@ private val Indexing =
                 icon = Icons.AutoMirrored.Filled.Help,
                 onClick = { uiManager.openDialog(PreferencesIndexingHelpDialog()) },
             ),
+            Item.Clickable(
+                title = { Strings[R.string.preferences_indexing_scan_library] },
+                subtitle = { Strings[R.string.preferences_indexing_scan_library_subtitle] },
+                icon = Icons.Filled.Refresh,
+                onClick = { scanLibrary(false) },
+            ),
             Item.Toggle(
                 title = { Strings[R.string.preferences_indexing_advanced_metadata_extraction] },
                 subtitle = {
@@ -1166,6 +1173,7 @@ private data class PreferencesScreenContext(
     val playerManager: PlayerManager,
     val preferences: Preferences,
     val updatePreferences: ((Preferences) -> Preferences) -> Unit,
+    val scanLibrary: (Boolean) -> Unit,
     val filteredTrackCount: Int,
     val logcatDumpPath: String?,
     val imagesPermissionState: PermissionState?,

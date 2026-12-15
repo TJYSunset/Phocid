@@ -221,7 +221,7 @@ class LibraryIndexTest {
         title: String? = InvalidTrack.title,
         artists: List<String> = InvalidTrack.artists,
         album: String? = InvalidTrack.album,
-        albumArtist: String? = InvalidTrack.albumArtist,
+        albumArtist: String? = null,
         genres: List<String> = InvalidTrack.genres,
         year: Int? = InvalidTrack.year,
         trackNumber: Int? = InvalidTrack.trackNumber,

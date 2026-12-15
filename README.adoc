@@ -61,11 +61,78 @@ Although it should not contain sensitive information, you are responsible for ch
 
 == Building
 
-Remember to clone the submodule with `git clone --recurse-submodules`.
+=== Prerequisites
 
-Run `./gradlew :app:assembleDebug` or `./gradlew :app:assemble`. All dependencies can be installed with `nix develop`.
+* JDK 21. Gradle uses a Java 21 toolchain, so set `JAVA_HOME` to a JDK 21 installation if your default JDK is newer:
++
+[source,bash]
+----
+export JAVA_HOME=/path/to/jdk-21
+----
+* Android SDK with platform 36 and the matching build tools. Point Gradle at it with `sdk.dir` in `local.properties`, or set `ANDROID_HOME`.
+* Clone the repository with its submodule:
++
+[source,bash]
+----
+git clone --recurse-submodules <repository-url>
+----
++
+If you already cloned without submodules, initialize it now:
++
+[source,bash]
+----
+git submodule update --init --recursive
+----
+* Optionally, `nix develop` provides the full build environment.
 
-The audio-analysis native library (`libbliss_jni.so`) is checked in for all four ABIs, so a plain build doesn't need Rust. To rebuild it, see `deps/BlissAnalyzer/README.md`, or pass `-PwithRust` to Gradle after installing `cargo-ndk` and an Android NDK.
+=== Native audio-analysis library
+
+The `libbliss_jni.so` library is checked in for all four ABIs, so a plain build does not need Rust. To rebuild it, install `cargo-ndk` and an Android NDK, then pass `-PwithRust` to Gradle or follow `deps/BlissAnalyzer/README.md`.
+
+=== Building a release APK
+
+From the repository root:
+
+[source,bash]
+----
+./gradlew :app:assembleRelease
+----
+The signed APK is written to:
+....
+app/build/outputs/apk/release/app-release.apk
+....
+
+=== Building a release App Bundle
+
+For Google Play or another store that accepts Android App Bundles:
+
+[source,bash]
+----
+./gradlew :app:bundleRelease
+----
+The bundle is written to:
+....
+app/build/outputs/bundle/release/app-release.aab
+....
+
+=== Release signing
+
+The `release` build type currently reuses the debug signing configuration and enables only v3 signing. That is convenient for local testing, but it is not suitable for distribution.
+
+Before publishing, configure your own release keystore in the `signingConfigs` block of `app/build.gradle.kts`, or use Android Studio's *Build > Generate Signed Bundle / APK* wizard. Do not distribute an APK signed with the debug key.
+
+=== Building a debug APK
+
+For local development:
+
+[source,bash]
+----
+./gradlew :app:assembleDebug
+----
+The APK is written to:
+....
+app/build/outputs/apk/debug/app-debug.apk
+....
 
 == Contributing
 

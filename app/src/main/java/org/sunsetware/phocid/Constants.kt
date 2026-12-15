@@ -11,6 +11,7 @@ val READ_PERMISSION =
 const val PREFERENCES_FILE_NAME = "preferences"
 const val PLAYLISTS_FILE_NAME = "playlists"
 const val TRACK_INDEX_FILE_NAME = "trackIndex"
+const val TRACK_SCAN_CHECKPOINT_FILE_NAME = "trackScanCheckpoint"
 const val PLAYER_STATE_FILE_NAME = "playerState"
 const val UI_STATE_FILE_NAME = "uiState"
 const val ANALYSIS_INDEX_FILE_NAME = "analysisIndex"

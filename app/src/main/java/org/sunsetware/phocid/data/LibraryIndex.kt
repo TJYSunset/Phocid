@@ -1299,10 +1299,14 @@ private val contentResolverColumns =
         Media.BITRATE,
     )
 
+private const val SCAN_CHECKPOINT_INTERVAL_MS = 3_000L
+
 suspend fun scanTracks(
     context: Context,
     advancedMetadataExtraction: Boolean,
     disableArtworkColorExtraction: Boolean,
+    force: Boolean,
+    resumeTracks: Map<Long, Track>,
     old: UnfilteredTrackIndex?,
     artistSeparators: List<String>,
     artistSeparatorExceptions: List<String>,
@@ -1317,136 +1321,168 @@ suspend fun scanTracks(
         return null
     val libraryVersion = MediaStore.getVersion(context)
 
-    val query =
-        context.contentResolver.query(
-            Media.EXTERNAL_CONTENT_URI,
-            contentResolverColumns,
-            "${Media.IS_MUSIC} AND NOT ${Media.IS_DRM} AND NOT ${Media.IS_TRASHED}",
-            null,
-            "${Media._ID} ASC",
-        )
-    val tracks = ConcurrentLinkedQueue<Track>()
-    val crudeTracks = ConcurrentLinkedQueue<Track>()
-    var maxSize = 0L
+    // Mark the scan as pending before doing any expensive work. If the process dies from here on,
+    // the next launch will know that it should resume instead of waiting for user input. Tracks
+    // recovered from an earlier interrupted run are carried over so that another interruption
+    // cannot lose them.
+    val checkpointWriter = ScanCheckpointWriter.create(context, force, resumeTracks.values)
+    return checkpointWriter.use { writer ->
+        val pendingCheckpointTracks = ConcurrentLinkedQueue<Track>()
+        fun flushCheckpoint() {
+            if (writer == null) return
+            val batch = mutableListOf<Track>()
+            while (true) {
+                val track = pendingCheckpointTracks.poll() ?: break
+                batch += track
+            }
+            if (batch.isNotEmpty()) writer.append(batch)
+        }
 
-    query?.use { cursor ->
-        val ci = contentResolverColumns.associateWith { cursor.getColumnIndexOrThrow(it) }
-        while (cursor.moveToNext()) {
-            val id = cursor.getLong(ci[Media._ID]!!)
-            val trackVersion = cursor.getLong(ci[Media.DATE_MODIFIED]!!)
-            val path =
-                cursor
-                    .getString(ci[Media.DATA]!!)
-                    .trimAndNormalize()
-                    .let { FilenameUtils.normalize(it) }
-                    .let { FilenameUtils.separatorsToUnix(it) }
-            val oldIndex = old?.tracks?.get(id)
+        val query =
+            context.contentResolver.query(
+                Media.EXTERNAL_CONTENT_URI,
+                contentResolverColumns,
+                "${Media.IS_MUSIC} AND NOT ${Media.IS_DRM} AND NOT ${Media.IS_TRASHED}",
+                null,
+                "${Media._ID} ASC",
+            )
+        val tracks = ConcurrentLinkedQueue<Track>()
+        val crudeTracks = ConcurrentLinkedQueue<Track>()
+        var maxSize = 0L
 
-            if (oldIndex?.version == trackVersion && oldIndex.path == path) {
-                tracks += oldIndex
-            } else {
-                val size = cursor.getLong(ci[Media.SIZE]!!)
-                maxSize = max(maxSize, size)
-                crudeTracks +=
-                    Track(
-                        id = id,
-                        version = trackVersion,
-                        path = path,
-                        fileName = FilenameUtils.getName(path),
-                        dateAdded = cursor.getLong(ci[Media.DATE_ADDED]!!),
-                        title = cursor.getStringOrNull(ci[Media.TITLE]!!)?.trimAndNormalize(),
-                        artists =
-                            listOfNotNull(
-                                cursor.getStringOrNull(ci[Media.ARTIST]!!)?.trimAndNormalize()
-                            ),
-                        album = cursor.getStringOrNull(ci[Media.ALBUM]!!)?.trimAndNormalize(),
-                        albumArtists =
-                            listOfNotNull(
-                                cursor.getStringOrNull(ci[Media.ALBUM_ARTIST]!!)?.trimAndNormalize()
-                            ),
-                        genres =
-                            listOfNotNull(
-                                cursor.getStringOrNull(ci[Media.GENRE]!!)?.trimAndNormalize()
-                            ),
-                        year = cursor.getIntOrNull(ci[Media.YEAR]!!),
-                        originalYear = null,
-                        // https://developer.android.com/reference/android/provider/MediaStore.Audio.AudioColumns.html#TRACK
-                        trackNumber = cursor.getIntOrNull(ci[Media.TRACK]!!)?.let { it % 1000 },
-                        discNumber = cursor.getIntOrNull(ci[Media.DISC_NUMBER]!!),
-                        duration = cursor.getInt(ci[Media.DURATION]!!).milliseconds,
-                        size = size,
-                        format = UNKNOWN,
-                        sampleRate = 0,
-                        bitRate = cursor.getLongOrNull(ci[Media.BITRATE]!!) ?: 0,
-                        bitDepth = 0,
-                        unsyncedLyrics = null as String?,
-                        comment = null as String?,
-                        hasArtwork = false,
-                        vibrantColor = null,
-                        mutedColor = null,
-                    )
+        query?.use { cursor ->
+            val ci = contentResolverColumns.associateWith { cursor.getColumnIndexOrThrow(it) }
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(ci[Media._ID]!!)
+                val trackVersion = cursor.getLong(ci[Media.DATE_MODIFIED]!!)
+                val path =
+                    cursor
+                        .getString(ci[Media.DATA]!!)
+                        .trimAndNormalize()
+                        .let { FilenameUtils.normalize(it) }
+                        .let { FilenameUtils.separatorsToUnix(it) }
+                val oldIndex = old?.tracks?.get(id)
+
+                if (oldIndex?.version == trackVersion && oldIndex.path == path) {
+                    tracks += oldIndex
+                } else {
+                    val size = cursor.getLong(ci[Media.SIZE]!!)
+                    maxSize = max(maxSize, size)
+                    crudeTracks +=
+                        Track(
+                            id = id,
+                            version = trackVersion,
+                            path = path,
+                            fileName = FilenameUtils.getName(path),
+                            dateAdded = cursor.getLong(ci[Media.DATE_ADDED]!!),
+                            title = cursor.getStringOrNull(ci[Media.TITLE]!!)?.trimAndNormalize(),
+                            artists =
+                                listOfNotNull(
+                                    cursor.getStringOrNull(ci[Media.ARTIST]!!)?.trimAndNormalize()
+                                ),
+                            album = cursor.getStringOrNull(ci[Media.ALBUM]!!)?.trimAndNormalize(),
+                            albumArtists =
+                                listOfNotNull(
+                                    cursor
+                                        .getStringOrNull(ci[Media.ALBUM_ARTIST]!!)
+                                        ?.trimAndNormalize()
+                                ),
+                            genres =
+                                listOfNotNull(
+                                    cursor.getStringOrNull(ci[Media.GENRE]!!)?.trimAndNormalize()
+                                ),
+                            year = cursor.getIntOrNull(ci[Media.YEAR]!!),
+                            originalYear = null,
+                            // https://developer.android.com/reference/android/provider/MediaStore.Audio.AudioColumns.html#TRACK
+                            trackNumber = cursor.getIntOrNull(ci[Media.TRACK]!!)?.let { it % 1000 },
+                            discNumber = cursor.getIntOrNull(ci[Media.DISC_NUMBER]!!),
+                            duration = cursor.getInt(ci[Media.DURATION]!!).milliseconds,
+                            size = size,
+                            format = UNKNOWN,
+                            sampleRate = 0,
+                            bitRate = cursor.getLongOrNull(ci[Media.BITRATE]!!) ?: 0,
+                            bitDepth = 0,
+                            unsyncedLyrics = null as String?,
+                            comment = null as String?,
+                            hasArtwork = false,
+                            vibrantColor = null,
+                            mutedColor = null,
+                        )
+                }
             }
         }
-    }
 
-    val activityManager = context.getSystemService<ActivityManager>(ActivityManager::class.java)
-    val freeMemory =
-        ActivityManager.MemoryInfo()
-            .also { memoryInfo -> activityManager.getMemoryInfo(memoryInfo) }
-            .let { it.availMem - it.threshold }
-    val processorCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-    val overheadFactor = 3.0
-    // Cast to double to prevent division by zero
-    val parallelism =
-        if (maxSize == 0L) 1
-        else
-            floor(freeMemory.toDouble() / maxSize / overheadFactor)
-                .toInt()
-                .coerceInOrMin(1, min(processorCount, 4))
-    Log.d(
-        "Phocid",
-        "Scanning tracks with parallelism of $parallelism (max file size $maxSize, free memory $freeMemory, processor count $processorCount)",
-    )
-    val progressCurrent = AtomicInteger(0)
-    val progressTotal = crudeTracks.size
-    val artworkPaletteCache = ConcurrentHashMap<String, ArtworkPalette>()
-    coroutineScope {
-        val jobs =
-            (0..<parallelism).map {
-                launch {
-                    while (true) {
-                        val crudeTrack = crudeTracks.poll()
-                        if (crudeTrack == null) break
+        val activityManager = context.getSystemService<ActivityManager>(ActivityManager::class.java)
+        val freeMemory =
+            ActivityManager.MemoryInfo()
+                .also { memoryInfo -> activityManager.getMemoryInfo(memoryInfo) }
+                .let { it.availMem - it.threshold }
+        val processorCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val overheadFactor = 3.0
+        // Cast to double to prevent division by zero
+        val parallelism =
+            if (maxSize == 0L) 1
+            else
+                floor(freeMemory.toDouble() / maxSize / overheadFactor)
+                    .toInt()
+                    .coerceInOrMin(1, min(processorCount, 4))
+        Log.d(
+            "Phocid",
+            "Scanning tracks with parallelism of $parallelism (max file size $maxSize, free memory $freeMemory, processor count $processorCount)",
+        )
+        val progressCurrent = AtomicInteger(0)
+        val progressTotal = crudeTracks.size
+        val artworkPaletteCache = ConcurrentHashMap<String, ArtworkPalette>()
+        coroutineScope {
+            val jobs =
+                (0..<parallelism).map {
+                    launch {
+                        while (true) {
+                            val crudeTrack = crudeTracks.poll()
+                            if (crudeTrack == null) break
 
-                        progressCurrent.incrementAndGet()
-                        try {
-                            tracks +=
-                                scanTrack(
-                                    context,
-                                    advancedMetadataExtraction,
-                                    disableArtworkColorExtraction,
-                                    artistSeparators,
-                                    artistSeparatorExceptions,
-                                    genreSeparators,
-                                    genreSeparatorExceptions,
-                                    crudeTrack,
-                                    artworkPaletteCache,
-                                )
-                        } catch (ex: Exception) {
-                            Log.e("Phocid", "Error scanning track ${crudeTrack.path}", ex)
+                            progressCurrent.incrementAndGet()
+                            try {
+                                val track =
+                                    scanTrack(
+                                        context,
+                                        advancedMetadataExtraction,
+                                        disableArtworkColorExtraction,
+                                        artistSeparators,
+                                        artistSeparatorExceptions,
+                                        genreSeparators,
+                                        genreSeparatorExceptions,
+                                        crudeTrack,
+                                        artworkPaletteCache,
+                                    )
+                                tracks += track
+                                if (writer != null) pendingCheckpointTracks += track
+                            } catch (ex: Exception) {
+                                Log.e("Phocid", "Error scanning track ${crudeTrack.path}", ex)
+                            }
                         }
                     }
                 }
-            }
-        launch {
-            while (jobs.all { it.isActive }) {
-                onProgressReport(progressCurrent.get(), progressTotal)
-                delay(100.milliseconds)
+            launch {
+                var lastCheckpointTime = System.currentTimeMillis()
+                while (jobs.any { it.isActive }) {
+                    onProgressReport(progressCurrent.get(), progressTotal)
+                    val now = System.currentTimeMillis()
+                    if (now - lastCheckpointTime >= SCAN_CHECKPOINT_INTERVAL_MS) {
+                        lastCheckpointTime = now
+                        flushCheckpoint()
+                    }
+                    delay(100.milliseconds)
+                }
+                onProgressReport(progressTotal, progressTotal)
             }
         }
-    }
 
-    return UnfilteredTrackIndex(libraryVersion, tracks.associateBy { it.id })
+        // Keep the checkpoint around until the caller has persisted the completed index, so even
+        // a crash right after scanning cannot lose the results.
+        flushCheckpoint()
+        UnfilteredTrackIndex(libraryVersion, tracks.associateBy { it.id })
+    }
 }
 
 private val originalYearFieldNames =
